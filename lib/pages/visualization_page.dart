@@ -30,16 +30,39 @@ class _VisualizationScreenState extends State<VisualizationScreen> {
       builder: (context) {
         return Container(
           height: 300,
-          decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.only(topLeft: Radius.circular(24), topRight: Radius.circular(24))),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.only(
+              topLeft: Radius.circular(24),
+              topRight: Radius.circular(24),
+            ),
+          ),
           child: Column(
             children: [
               const SizedBox(height: 16),
-              Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(2))),
-              const Padding(padding: EdgeInsets.all(16.0), child: Text("Pilih Warna Cat", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey[300],
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.all(16.0),
+                child: Text(
+                  "Pilih Warna Cat",
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+              ),
               Expanded(
                 child: GridView.builder(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 4, crossAxisSpacing: 16, mainAxisSpacing: 16),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 4,
+                    crossAxisSpacing: 16,
+                    mainAxisSpacing: 16,
+                  ),
                   itemCount: _colorOptions.length,
                   itemBuilder: (context, index) {
                     final colorData = _colorOptions[index];
@@ -55,12 +78,30 @@ class _VisualizationScreenState extends State<VisualizationScreen> {
                         children: [
                           Expanded(
                             child: Container(
-                              decoration: BoxDecoration(color: colorData['color'], shape: BoxShape.circle, border: Border.all(color: Colors.black12, width: 1)),
-                              child: _selectedColor == colorData['color'] ? const Icon(Icons.check, color: Colors.black54) : null,
+                              decoration: BoxDecoration(
+                                color: colorData['color'],
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Colors.black12,
+                                  width: 1,
+                                ),
+                              ),
+                              child: _selectedColor == colorData['color']
+                                  ? const Icon(
+                                      Icons.check,
+                                      color: Colors.black54,
+                                    )
+                                  : null,
                             ),
                           ),
                           const SizedBox(height: 4),
-                          Text(colorData['name'], style: const TextStyle(fontSize: 10), textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis)
+                          Text(
+                            colorData['name'],
+                            style: const TextStyle(fontSize: 10),
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ],
                       ),
                     );
@@ -81,44 +122,104 @@ class _VisualizationScreenState extends State<VisualizationScreen> {
       body: Stack(
         children: [
           Container(
-            width: double.infinity, height: double.infinity, color: Colors.grey,
+            width: double.infinity,
+            height: double.infinity,
+            color: Colors.grey,
             child: Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Text("Live camera", style: TextStyle(color: Colors.black54, fontSize: 24, fontWeight: FontWeight.bold)),
+                  const Text(
+                    "Live camera",
+                    style: TextStyle(
+                      color: Colors.black54,
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                   const SizedBox(height: 10),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(12)),
-                    child: Text("Aktif: $_selectedColorName", style: const TextStyle(color: Colors.white, fontSize: 12)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black54,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      "Aktif: $_selectedColorName",
+                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                    ),
                   ),
                 ],
               ),
             ),
           ),
           Positioned(
-            bottom: 120, right: 24,
+            bottom: 120,
+            right: 24,
             child: GestureDetector(
-              onTap: () => setState(() { _selectedColor = const Color(0xFFFFFF00); _selectedColorName = "Lemon Yellow"; }),
-              child: Container(width: 50, height: 50, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle), child: const Icon(Icons.undo, color: Colors.black)),
+              onTap: () => setState(() {
+                _selectedColor = const Color(0xFFFFFF00);
+                _selectedColorName = "Lemon Yellow";
+              }),
+              child: Container(
+                width: 50,
+                height: 50,
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.undo, color: Colors.black),
+              ),
             ),
           ),
           Positioned(
-            bottom: 30, left: 0, right: 0,
+            bottom: 30,
+            left: 0,
+            right: 0,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24.0),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Container(
-                    height: 70, padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                    decoration: BoxDecoration(color: AppColors.darkButton, borderRadius: BorderRadius.circular(35)),
+                    height: 70,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.darkButton,
+                      borderRadius: BorderRadius.circular(35),
+                    ),
                     child: Row(
                       children: [
-                        IconButton(icon: const Icon(Icons.home_outlined, color: Colors.white, size: 28), onPressed: () => Navigator.pop(context)),
+                        IconButton(
+                          icon: const Icon(
+                            Icons.home_outlined,
+                            color: Colors.white,
+                            size: 28,
+                          ),
+                          onPressed: () {
+                            Navigator.pushNamed(context, '/main');
+                          },
+                        ),
                         const SizedBox(width: 20),
-                        Container(width: 45, height: 45, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle), child: const Icon(Icons.camera_alt_outlined, color: Colors.black, size: 28)),
+                        Container(
+                          width: 45,
+                          height: 45,
+                          decoration: const BoxDecoration(
+                            color: Color.fromARGB(255, 255, 255, 255),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.camera_alt_outlined,
+                            color: Colors.black,
+                            size: 28,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -126,11 +227,25 @@ class _VisualizationScreenState extends State<VisualizationScreen> {
                   GestureDetector(
                     onTap: _showColorPicker,
                     child: Container(
-                      width: 70, height: 70,
-                      decoration: BoxDecoration(color: _selectedColor, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 3), 
-                      // Fix deprecated withOpacity
-                      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 4))]),
-                      child: const Icon(Icons.colorize, color: Colors.black26, size: 20),
+                      width: 70,
+                      height: 70,
+                      decoration: BoxDecoration(
+                        color: _selectedColor,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 3),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.3),
+                            blurRadius: 8,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.colorize,
+                        color: Colors.black26,
+                        size: 20,
+                      ),
                     ),
                   ),
                 ],

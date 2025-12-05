@@ -18,42 +18,90 @@ class HomeScreen extends StatelessWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text("Halo, User", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                      const Text(
+                        "Halo, User",
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       const SizedBox(height: 4),
                       SizedBox(
                         width: 250,
-                        child: Text("Selamat datang di VColor, Visualisasikan warna cat ke tembok secara real", style: TextStyle(color: Colors.grey[600], fontSize: 12)),
+                        child: Text(
+                          "Selamat datang di VColor, Visualisasikan warna cat ke tembok secara real",
+                          style: TextStyle(
+                            color: Colors.grey[600],
+                            fontSize: 12,
+                          ),
+                        ),
                       ),
                     ],
                   ),
                   GestureDetector(
-                    // Navigasi ke Profile
                     onTap: () => Navigator.pushNamed(context, '/profile'),
-                    child: const CircleAvatar(radius: 25, backgroundColor: Colors.white, child: Icon(Icons.person, color: Colors.grey)),
-                  )
+                    child: const CircleAvatar(
+                      radius: 25,
+                      backgroundColor: Colors.white,
+                      child: Icon(Icons.person, color: Colors.grey),
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 24),
-              GestureDetector(
-                // Navigasi ke Search
-                onTap: () => Navigator.pushNamed(context, '/search'),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(30)),
-                  child: Row(children: const [Icon(Icons.search, color: Colors.black), SizedBox(width: 10), Text("Cari warna", style: TextStyle(color: Colors.grey))]),
+
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 2,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(30),
+                ),
+                child: TextField(
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (value) {
+                    if (value.isNotEmpty) {
+                      Navigator.pushNamed(context, '/search', arguments: value);
+                    }
+                  },
+                  decoration: const InputDecoration(
+                    icon: Icon(Icons.search, color: Colors.black),
+                    hintText: "Cari warna",
+                    hintStyle: TextStyle(color: Colors.grey),
+                    border: InputBorder.none,
+                  ),
                 ),
               ),
+
               const SizedBox(height: 24),
+
               Container(
                 height: 400,
                 width: double.infinity,
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(24),
-                  // Fix deprecated withOpacity -> withValues(alpha)
-                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, 4))],
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.05),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
                 ),
-                child: const Center(child: Text("contoh gambar\nvisualisasi", textAlign: TextAlign.center, style: TextStyle(color: Colors.black26, fontSize: 20, fontWeight: FontWeight.bold))),
+                child: const Center(
+                  child: Text(
+                    "contoh gambar\nvisualisasi",
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.black26,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
               ),
               const SizedBox(height: 100),
             ],
