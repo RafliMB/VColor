@@ -1,0 +1,98 @@
+{
+  "project_info": {
+    "project_number": "467274504606",
+    "project_id": "vcolor",
+    "storage_bucket": "vcolor.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:467274504606:android:1d1824c162061a3d5d1e8f",
+        "android_client_info": {
+          "package_name": "com.example.vcolor"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "467274504606-0pap5nas7st28b7is5nl37qvrqt8jh2n.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.vcolor",
+            "certificate_hash": "5ac8c0cbb79c4983459285baad188083f39dcfdc"
+          }
+        },
+        {
+          "client_id": "467274504606-5gkec3cin49uh3eq6smqm6lt66md3d4e.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD432uMT0DE-mtj8mje8uFXpywqVtR5eSc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "467274504606-5gkec3cin49uh3eq6smqm6lt66md3d4e.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "467274504606-ii63b81gkdj53pebt1d6upbd8rtv3gpm.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.vcolorApp"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:467274504606:android:94607c6fbb6b64c45d1e8f",
+        "android_client_info": {
+          "package_name": "com.example.vcolor_app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "467274504606-4vg0ecvaqm07rjaa2jmp3qdelh0sqmse.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.vcolor_app",
+            "certificate_hash": "5ac8c0cbb79c4983459285baad188083f39dcfdc"
+          }
+        },
+        {
+          "client_id": "467274504606-5gkec3cin49uh3eq6smqm6lt66md3d4e.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD432uMT0DE-mtj8mje8uFXpywqVtR5eSc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "467274504606-5gkec3cin49uh3eq6smqm6lt66md3d4e.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "467274504606-ii63b81gkdj53pebt1d6upbd8rtv3gpm.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.vcolorApp"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

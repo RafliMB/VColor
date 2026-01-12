@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart'; // <--- Perlu untuk Provider
+import 'package:firebase_auth/firebase_auth.dart'; // <--- Perlu untuk User
 import '../constants.dart';
+import '../services/database_service.dart'; // <--- Perlu untuk DatabaseService
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -12,29 +15,23 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   
-  // Flag agar pengisian data hanya terjadi sekali saat halaman dibuka
   bool _isInit = true;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_isInit) {
-      // 1. TANGKAP DATA DARI ARGUMENTS
       final args = ModalRoute.of(context)!.settings.arguments;
-      
-      // 2. CEK JIKA ADA DATA, ISI KE CONTROLLER
       if (args != null && args is Map<String, dynamic>) {
         _nameController.text = args['name'] ?? '';
         _emailController.text = args['email'] ?? '';
       }
-      
-      _isInit = false; // Matikan flag agar tidak di-reset saat rebuild
+      _isInit = false;
     }
   }
 
   @override
   void dispose() {
-    // Bersihkan controller saat halaman ditutup agar hemat memori
     _nameController.dispose();
     _emailController.dispose();
     super.dispose();
@@ -143,10 +140,18 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     borderRadius: BorderRadius.circular(30),
                   ),
                 ),
-                onPressed: () {
-                  // Di sini nanti logika simpan ke database
-                  // Untuk sekarang kita hanya kembali ke halaman profile
-                  Navigator.pop(context);
+                onPressed: () async {
+                  // LOGIKA SIMPAN UPDATE
+                  final user = Provider.of<User?>(context, listen: false);
+                  if (user != null) {
+                    await DatabaseService(uid: user.uid).updateUserData(
+                      _nameController.text.trim(),
+                      _emailController.text.trim(),
+                    );
+                    if (context.mounted) {
+                      Navigator.pop(context); // Kembali ke halaman profil
+                    }
+                  }
                 },
                 child: const Text("Simpan", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'Poppins')),
               ),

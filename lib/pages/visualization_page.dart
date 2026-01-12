@@ -1,5 +1,7 @@
+import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
-import '../constants.dart';
+import 'package:vcolor_app/services/api_service.dart';
+import 'result_display_page.dart';
 
 class VisualizationScreen extends StatefulWidget {
   const VisualizationScreen({super.key});
@@ -9,247 +11,205 @@ class VisualizationScreen extends StatefulWidget {
 }
 
 class _VisualizationScreenState extends State<VisualizationScreen> {
-  Color _selectedColor = const Color(0xFFFFFF00);
-  String _selectedColorName = "Lemon Yellow";
+  CameraController? _controller;
+  bool _isCameraInitialized = false;
+  bool _isUploading = false;
 
-  final List<Map<String, dynamic>> _colorOptions = [
-    {'name': 'Lemon Yellow', 'color': const Color(0xFFFFFF00)},
-    {'name': 'Light Yellow', 'color': const Color(0xFFFFFFA5)},
-    {'name': 'Dark Yellow', 'color': const Color(0xFFE6B822)},
-    {'name': 'Gold Yellow', 'color': const Color(0xFFFFD700)},
-    {'name': 'Soft Red', 'color': const Color(0xFFFF6B6B)},
-    {'name': 'Sky Blue', 'color': const Color(0xFF4D96FF)},
-    {'name': 'Mint Green', 'color': const Color(0xFF6BCB77)},
-    {'name': 'Cool Grey', 'color': const Color(0xFFADB5BD)},
-  ];
+  Color selectedColor = Colors.white;
+  String colorName = "Warna";
 
-  void _showColorPicker() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (context) {
-        return Container(
-          height: 300,
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.only(
-              topLeft: Radius.circular(24),
-              topRight: Radius.circular(24),
-            ),
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final args =
+        ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
+    if (args != null) {
+      selectedColor = args['color'];
+      colorName = args['name'];
+    }
+    _initializeCamera();
+  }
+
+  Future<void> _initializeCamera() async {
+    final cameras = await availableCameras();
+    if (cameras.isNotEmpty) {
+      _controller = CameraController(
+        cameras[0],
+        ResolutionPreset.high,
+        enableAudio: false,
+      );
+
+      await _controller!.initialize();
+      if (mounted) setState(() => _isCameraInitialized = true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _takePictureAndProcess() async {
+    if (_controller == null ||
+        !_controller!.value.isInitialized ||
+        _isUploading) {
+      return;
+    }
+
+    setState(() => _isUploading = true);
+
+    try {
+      final XFile image = await _controller!.takePicture();
+
+      Color colorToSend = selectedColor;
+      // Konversi warna ke Hex
+      String hexColor =
+          '#${colorToSend.toARGB32().toRadixString(16).substring(2)}';
+
+      // 1. Panggil API Python
+      final result = await ApiService().uploadAndProcess(image, hexColor);
+
+      if (!mounted) return;
+
+      // 2. Navigasi ke Halaman Hasil
+      // Kita HAPUS kode simpan database di sini untuk mencegah error.
+      // User akan menyimpan manual di halaman ResultDisplayPage.
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => ResultDisplayPage(
+            imageUrl: result['result_url'],
+            originalUrl: result['original_url'], // PERBAIKAN: Kirim URL Asli
+            maskId: result['mask_id'],
+            sourceId: result['source_id'],
           ),
-          child: Column(
-            children: [
-              const SizedBox(height: 16),
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey[300],
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const Padding(
-                padding: EdgeInsets.all(16.0),
-                child: Text(
-                  "Pilih Warna Cat",
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-              ),
-              Expanded(
-                child: GridView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 4,
-                    crossAxisSpacing: 16,
-                    mainAxisSpacing: 16,
-                  ),
-                  itemCount: _colorOptions.length,
-                  itemBuilder: (context, index) {
-                    final colorData = _colorOptions[index];
-                    return GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          _selectedColor = colorData['color'];
-                          _selectedColorName = colorData['name'];
-                        });
-                        Navigator.pop(context);
-                      },
-                      child: Column(
-                        children: [
-                          Expanded(
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: colorData['color'],
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: Colors.black12,
-                                  width: 1,
-                                ),
-                              ),
-                              child: _selectedColor == colorData['color']
-                                  ? const Icon(
-                                      Icons.check,
-                                      color: Colors.black54,
-                                    )
-                                  : null,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            colorData['name'],
-                            style: const TextStyle(fontSize: 10),
-                            textAlign: TextAlign.center,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text("Error: $e")));
+    } finally {
+      if (mounted) {
+        setState(() => _isUploading = false);
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    if (!_isCameraInitialized || _controller == null) {
+      return const Scaffold(
+        backgroundColor: Colors.black,
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
         children: [
-          Container(
-            width: double.infinity,
+          // Tampilan Kamera
+          SizedBox(
             height: double.infinity,
-            color: Colors.grey,
-            child: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text(
-                    "Live camera",
-                    style: TextStyle(
-                      color: Colors.black54,
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.black54,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      "Aktif: $_selectedColorName",
-                      style: const TextStyle(color: Colors.white, fontSize: 12),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            width: double.infinity,
+            child: CameraPreview(_controller!),
           ),
-          Positioned(
-            bottom: 120,
-            right: 24,
-            child: GestureDetector(
-              onTap: () => setState(() {
-                _selectedColor = const Color(0xFFFFFF00);
-                _selectedColorName = "Lemon Yellow";
-              }),
-              child: Container(
-                width: 50,
-                height: 50,
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
+
+          // Loading Overlay
+          if (_isUploading)
+            Container(
+              color: Colors.black54,
+              child: const Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(color: Colors.white),
+                    SizedBox(height: 16),
+                    Text(
+                      "Memproses dengan AI...",
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  ],
                 ),
-                child: const Icon(Icons.undo, color: Colors.black),
               ),
             ),
-          ),
-          Positioned(
-            bottom: 30,
-            left: 0,
-            right: 0,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24.0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    height: 70,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.darkButton,
-                      borderRadius: BorderRadius.circular(35),
-                    ),
-                    child: Row(
-                      children: [
-                        IconButton(
+
+          SafeArea(
+            child: Column(
+              children: [
+                // Header (Tombol Back & Judul)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        backgroundColor: Colors.black45,
+                        child: IconButton(
                           icon: const Icon(
-                            Icons.home_outlined,
+                            Icons.arrow_back,
                             color: Colors.white,
-                            size: 28,
                           ),
-                          onPressed: () {
-                            Navigator.pushNamed(context, '/main');
-                          },
+                          onPressed: () => Navigator.pop(context),
                         ),
-                        const SizedBox(width: 20),
-                        Container(
-                          width: 45,
-                          height: 45,
-                          decoration: const BoxDecoration(
-                            color: Color.fromARGB(255, 255, 255, 255),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.camera_alt_outlined,
-                            color: Colors.black,
-                            size: 28,
+                      ),
+                      const SizedBox(width: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black45,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          "Visualisasi: $colorName",
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 20),
-                  GestureDetector(
-                    onTap: _showColorPicker,
+                ),
+
+                const Spacer(),
+
+                // Tombol Shutter (Capture)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 40.0),
+                  child: GestureDetector(
+                    onTap: _takePictureAndProcess,
                     child: Container(
-                      width: 70,
-                      height: 70,
+                      height: 80,
+                      width: 80,
                       decoration: BoxDecoration(
-                        color: _selectedColor,
                         shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 3),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.3),
-                            blurRadius: 8,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
+                        border: Border.all(color: Colors.white, width: 5),
+                        color: Colors.transparent,
                       ),
-                      child: const Icon(
-                        Icons.colorize,
-                        color: Colors.black26,
-                        size: 20,
+                      child: Center(
+                        child: Container(
+                          height: 60,
+                          width: 60,
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white,
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ],
