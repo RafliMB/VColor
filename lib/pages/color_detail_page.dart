@@ -1,166 +1,181 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import '../constants.dart';
-import '../services/database_service.dart';
+import 'package:flutter/services.dart';
+import 'package:firebase_auth/firebase_auth.dart'; // Tambahan Import
+import 'package:vcolor_app/services/database_service.dart'; // Tambahan Import
 
 class ColorDetailScreen extends StatelessWidget {
   const ColorDetailScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    // 1. Mengambil argumen dari halaman sebelumnya
-    final args = ModalRoute.of(context)!.settings.arguments as Map<String, dynamic>;
-    final String colorName = args['name'];
-    final Color color = args['color'];
-    
-    // 2. Mengambil User ID saat ini untuk akses database
-    final User? user = FirebaseAuth.instance.currentUser;
+    // Menerima data arguments
+    final args = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
+
+    final String colorName = args?['name'] ?? "Warna Tanpa Nama";
+    final int colorValue = args?['hex'] ?? 0xFFCCCCCC;
+    final String desc = args?['desc'] ?? "Deskripsi warna tidak tersedia.";
+    final Color color = Color(colorValue);
+
+    // Ambil User yang sedang login
+    final user = FirebaseAuth.instance.currentUser;
 
     return Scaffold(
       backgroundColor: Colors.white,
-      body: Column(
-        children: [
-          // Bagian Header Warna Besar
-          Container(
-            height: MediaQuery.of(context).size.height * 0.4,
-            width: double.infinity,
-            color: color,
-            child: SafeArea(
-              child: Align(
-                alignment: Alignment.topLeft,
-                child: IconButton(
-                  icon: const Icon(Icons.arrow_back, color: Colors.black),
-                  onPressed: () => Navigator.pop(context),
+      body: CustomScrollView(
+        slivers: [
+          // --- HEADER APP BAR ---
+          SliverAppBar(
+            expandedHeight: 320,
+            pinned: true,
+            backgroundColor: color,
+            elevation: 0,
+            leading: IconButton(
+              icon: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: const BoxDecoration(
+                  color: Colors.black12,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
+              ),
+              onPressed: () => Navigator.pop(context),
+            ),
+            flexibleSpace: FlexibleSpaceBar(
+              background: Container(
+                color: color,
+                child: Center(
+                  child: Icon(
+                    Icons.format_quote_rounded,
+                    size: 80,
+                    color: Colors.white.withOpacity(0.2),
+                  ),
                 ),
               ),
             ),
           ),
-          
-          // Bagian Detail dan Konten
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.all(24.0),
-              color: Colors.white,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(colorName, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 4),
-                  const Text("NP AC 2050 A", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
-                  const SizedBox(height: 12),
 
-                  // 3. Logika Tombol Favorit (Terhubung ke Database)
-                  if (user != null)
-                    StreamBuilder<bool>(
-                      stream: DatabaseService(uid: user.uid).isFavorite(colorName),
-                      builder: (context, snapshot) {
-                        // Jika data belum siap, anggap belum favorit (false)
-                        bool isFav = snapshot.data ?? false;
-                        
-                        return InkWell(
-                          onTap: () async {
-                            if (isFav) {
-                              await DatabaseService(uid: user.uid).removeFavorite(colorName);
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text("Dihapus dari favorit"), duration: Duration(seconds: 1)),
-                                );
-                              }
-                            } else {
-                              await DatabaseService(uid: user.uid).addFavorite(colorName, color.toARGB32());
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text("Ditambahkan ke favorit"), duration: Duration(seconds: 1)),
-                                );
-                              }
-                            }
-                          },
-                          child: Row(
+          // --- KONTEN DETAIL ---
+          SliverList(
+            delegate: SliverChildListDelegate([
+              Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      colorName,
+                      style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: Colors.black87),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      desc,
+                      style: TextStyle(fontSize: 16, color: Colors.grey[600], height: 1.5),
+                    ),
+
+                    const SizedBox(height: 40),
+
+                    // KARTU HEX CODE
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8F9FD),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: Colors.grey.shade200),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Icon(
-                                isFav ? Icons.favorite : Icons.favorite_border,
-                                color: isFav ? Colors.red : Colors.black,
-                                size: 28,
-                              ),
-                              const SizedBox(width: 8),
+                              Text("HEX CODE", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey[400])),
+                              const SizedBox(height: 4),
                               Text(
-                                isFav ? "Hapus dari Favorit" : "Tambahkan ke Favorit",
-                                style: const TextStyle(fontSize: 16),
+                                "#${colorValue.toRadixString(16).substring(2).toUpperCase()}",
+                                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, letterSpacing: 1.2),
                               ),
                             ],
                           ),
-                        );
-                      }
-                    )
-                  else
-                    // Tampilan jika user belum login (Opsional)
-                    const Row(children: [Icon(Icons.favorite_border, color: Colors.grey), SizedBox(width: 8), Text("Login untuk simpan favorit", style: TextStyle(color: Colors.grey))]),
-
-                  const SizedBox(height: 24),
-                  
-                  // Info Teknis Warna
-                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    const Text("#FFFOOC", style: TextStyle(fontWeight: FontWeight.bold)),
-                    const Text("Gloss", style: TextStyle(fontWeight: FontWeight.bold)),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                      decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(20)),
-                      child: const Text("Copy"),
-                    )
-                  ]),
-                  
-                  const Divider(height: 40),
-                  
-                  // Ketersediaan Produk
-                  const Text("Tersedia dalam", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                  const SizedBox(height: 10),
-                  _buildCheckItem("Vinilex 5000", true),
-                  _buildCheckItem("Spot-less Plus", true),
-                  _buildCheckItem("Weatherbond", false),
-                  
-                  const Spacer(),
-                  
-                  // 4. Tombol Visualisasi (Mengirim Arguments ke Halaman Kamera)
-                  SizedBox(
-                    width: double.infinity,
-                    height: 55,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.darkButton,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                          IconButton(
+                            onPressed: () {
+                              Clipboard.setData(ClipboardData(text: "#${colorValue.toRadixString(16).substring(2).toUpperCase()}"));
+                              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Kode warna disalin!")));
+                            },
+                            icon: const Icon(Icons.copy_all_rounded, color: Colors.black54),
+                          ),
+                        ],
                       ),
-                      onPressed: () {
-                        // Navigasi ke halaman visualisasi dengan membawa data warna
-                        Navigator.pushNamed(
-                          context, 
-                          '/visualization',
-                          arguments: {
-                            'name': colorName,
-                            'color': color,
-                          }
-                        );
-                      },
-                      child: const Text("Visualisasikan", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                     ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 
-  Widget _buildCheckItem(String text, bool isAvailable) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4.0),
-      child: Row(
-        children: [
-          Icon(isAvailable ? Icons.check : Icons.close, size: 20, color: Colors.black),
-          const SizedBox(width: 10),
-          Text(text, style: const TextStyle(fontSize: 15)),
+                    const SizedBox(height: 40),
+
+                    // TOMBOL VISUALISASI
+                    SizedBox(
+                      width: double.infinity,
+                      height: 60,
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          Navigator.pushNamed(
+                            context,
+                            '/visualization',
+                            arguments: {'color': Color(colorValue), 'name': colorName},
+                          );
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.black87,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                        ),
+                        icon: const Icon(Icons.camera_alt_outlined, color: Colors.white),
+                        label: const Text("Coba Visualisasikan", style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+                      ),
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    // --- TOMBOL FAVORIT (DIPERBAIKI) ---
+                    if (user != null)
+                      StreamBuilder<bool>(
+                        stream: DatabaseService(uid: user.uid).isFavorite(colorName),
+                        builder: (context, snapshot) {
+                          // Cek apakah warna sudah difavoritkan
+                          final bool isFav = snapshot.data ?? false;
+
+                          return Center(
+                            child: TextButton.icon(
+                              onPressed: () async {
+                                if (isFav) {
+                                  // HAPUS
+                                  await DatabaseService(uid: user.uid).removeFavorite(colorName);
+                                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Dihapus dari favorit")));
+                                } else {
+                                  // SIMPAN
+                                  await DatabaseService(uid: user.uid).addFavorite(colorName, colorValue);
+                                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Disimpan ke favorit!")));
+                                }
+                              },
+                              // Ganti Icon: Merah Penuh jika Fav, Abu Border jika tidak
+                              icon: Icon(
+                                isFav ? Icons.favorite : Icons.favorite_border_rounded,
+                                color: isFav ? Colors.red : Colors.grey,
+                              ),
+                              label: Text(
+                                isFav ? "Hapus dari Favorit" : "Simpan ke Favorit",
+                                style: TextStyle(color: isFav ? Colors.red : Colors.grey),
+                              ),
+                            ),
+                          );
+                        },
+                      )
+                    else
+                      const Center(
+                        child: Text("Login untuk menyimpan favorit", style: TextStyle(color: Colors.grey)),
+                      ),
+                  ],
+                ),
+              ),
+            ]),
+          ),
         ],
       ),
     );

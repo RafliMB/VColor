@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:vcolor_app/services/auth_service.dart';
-import '../constants.dart';
+import 'package:vcolor_app/pages/register_page.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -12,170 +12,188 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  final AuthService _auth = AuthService();
+  final _formKey = GlobalKey<FormState>(); // Tambahkan Form Key untuk validasi
   bool _isLoading = false;
+  bool _obscurePassword = true;
 
-  void _login() async {
-    if (_emailController.text.isEmpty || _passwordController.text.isEmpty) {
-      return;
-    }
-
-    setState(() => _isLoading = true);
-    try {
-      await _auth.signIn(
-        _emailController.text.trim(),
-        _passwordController.text.trim(),
+  void _handleLogin() async {
+    // 1. Validasi Form
+    if (_formKey.currentState!.validate()) {
+      
+      // 2. Tampilkan Loading
+      setState(() => _isLoading = true);
+      
+      // 3. Panggil Service Login
+      final error = await AuthService().signIn(
+        email: _emailController.text.trim(),
+        password: _passwordController.text.trim(),
       );
-    } catch (e) {
-      if (!mounted) return;
+      
+      // 4. Cek Hasil (Jika widget masih aktif)
+      if (mounted) {
+        // Matikan Loading
+        setState(() => _isLoading = false);
+        
+        if (error == null) {
+          // --- SUKSES ---
+          // Debug print untuk memastikan kode jalan
+          print("Login Berhasil! Mencoba pindah halaman..."); 
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.toString())));
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
+          // Pindah ke Home dan hapus riwayat halaman login (agar tidak bisa di-back)
+          Navigator.pushNamedAndRemoveUntil(context, '/main', (route) => false);
+          
+        } else {
+          // --- GAGAL ---
+          // Tampilkan pesan error di bawah layar
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(error),
+            backgroundColor: Colors.red,
+          ));
+        }
+      }
+    }
+  }
+
+  void _handleGoogleLogin() async {
+    setState(() => _isLoading = true);
+    
+    // Panggil fungsi login
+    final error = await AuthService().signInWithGoogle();
+    
+    if (mounted) {
+      setState(() => _isLoading = false);
+      
+      if (error == null) {
+        // --- SUKSES: PINDAH KE HOME ---
+        print("Login Google Berhasil, Pindah ke Home...");
+        Navigator.pushNamedAndRemoveUntil(context, '/main', (route) => false);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(error),
+          backgroundColor: Colors.red,
+        ));
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFF8F9FD),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 40.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 60),
-              const Center(
-                child: Text(
-                  "Selamat Datang",
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 80),
-              _buildLabel("Email"),
-              _buildTextField(_emailController, false),
-              const SizedBox(height: 20),
-              _buildLabel("Kata Sandi"),
-              _buildTextField(_passwordController, true),
-              const SizedBox(height: 40),
-              SizedBox(
-                width: double.infinity,
-                height: 55,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.darkButton,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                  ),
-                  onPressed: _isLoading ? null : _login,
-                  child: _isLoading
-                      ? const CircularProgressIndicator(color: Colors.white)
-                      : const Text(
-                          "Masuk",
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                ),
-              ),
-              const SizedBox(height: 30),
-              Center(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Text(
-                      "Belum punya akun? ",
-                      style: TextStyle(color: Colors.grey),
-                    ),
-                    GestureDetector(
-                      onTap: () => Navigator.pushNamed(context, '/register'),
-                      child: const Text(
-                        "Buat akun",
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                margin: const EdgeInsets.only(top: 20),
-                width: double.infinity,
-                height: 50,
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Colors.grey),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                  ),
-                  icon: Image.asset(
-                    'assets/icons/google_icon.png', // Pastikan Anda punya icon google di assets
-                    height: 24,
-                    // Jika belum punya icon, ganti dengan Icon(Icons.login) sementara
-                  ),
-                  label: const Text(
-                    "Masuk dengan Google",
-                    style: TextStyle(color: Colors.black, fontSize: 16),
-                  ),
-                  onPressed: () async {
-                    // Panggil fungsi login google
-                    final user = await AuthService().signInWithGoogle();
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Icon(Icons.palette_rounded, size: 60, color: Colors.black),
+                  const SizedBox(height: 30),
+                  const Text("Selamat Datang", textAlign: TextAlign.center, style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 40),
 
-                    if (user != null && context.mounted) {
-                      // Berhasil Login -> Ke Home
-                      Navigator.pushReplacementNamed(context, '/main');
-                    } else if (context.mounted) {
-                      // Gagal
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text("Gagal login dengan Google"),
-                        ),
-                      );
-                    }
-                  },
-                ),
+                  // Email
+                  _buildTextField(
+                    controller: _emailController,
+                    label: "Email",
+                    icon: Icons.email_outlined,
+                    validator: (val) => !val!.contains("@") ? "Email tidak valid" : null,
+                  ),
+                  const SizedBox(height: 20),
+
+                  // Password
+                  _buildTextField(
+                    controller: _passwordController,
+                    label: "Password",
+                    icon: Icons.lock_outline,
+                    isPassword: true,
+                    obscureText: _obscurePassword,
+                    onTogglePassword: () => setState(() => _obscurePassword = !_obscurePassword),
+                    validator: (val) => val!.length < 6 ? "Minimal 6 karakter" : null,
+                  ),
+                  
+                  const SizedBox(height: 30),
+
+                  // Tombol Masuk
+                  SizedBox(
+                    height: 55,
+                    child: ElevatedButton(
+                      onPressed: _isLoading ? null : _handleLogin,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.black,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      ),
+                      child: _isLoading
+                          ? const CircularProgressIndicator(color: Colors.white)
+                          : const Text("Masuk", style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+
+                  const SizedBox(height: 30),
+                  
+                  // Google Login
+                  OutlinedButton.icon(
+                    onPressed: _isLoading ? null : _handleGoogleLogin,
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      side: BorderSide(color: Colors.grey.shade300),
+                      backgroundColor: Colors.white,
+                    ),
+                    icon: Image.asset('assets/icons/google_icon.png', height: 24, errorBuilder: (_,__,___) => const Icon(Icons.public)),
+                    label: const Text("Masuk dengan Google", style: TextStyle(color: Colors.black87)),
+                  ),
+
+                  const SizedBox(height: 30),
+                  
+                  // Link Daftar
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text("Belum punya akun? ", style: TextStyle(color: Colors.grey[600])),
+                      GestureDetector(
+                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const RegisterScreen())),
+                        child: const Text("Daftar", style: TextStyle(fontWeight: FontWeight.bold)),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildLabel(String text) => Padding(
-    padding: const EdgeInsets.only(bottom: 8.0, left: 4.0),
-    child: Text(
-      text,
-      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-    ),
-  );
-
-  Widget _buildTextField(TextEditingController controller, bool obscureText) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.black12),
-      ),
-      child: TextField(
-        controller: controller,
-        obscureText: obscureText,
-        decoration: const InputDecoration(
-          border: InputBorder.none,
-          contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        ),
+  Widget _buildTextField({
+    required TextEditingController controller,
+    required String label,
+    required IconData icon,
+    bool isPassword = false,
+    bool obscureText = false,
+    VoidCallback? onTogglePassword,
+    String? Function(String?)? validator,
+  }) {
+    return TextFormField(
+      controller: controller,
+      obscureText: obscureText,
+      validator: validator,
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon, color: Colors.grey),
+        suffixIcon: isPassword
+            ? IconButton(
+                icon: Icon(obscureText ? Icons.visibility_off : Icons.visibility, color: Colors.grey),
+                onPressed: onTogglePassword,
+              )
+            : null,
+        filled: true,
+        fillColor: Colors.white,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
       ),
     );
   }

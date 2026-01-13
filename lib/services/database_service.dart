@@ -6,21 +6,96 @@ class DatabaseService {
 
   final CollectionReference userCollection =
       FirebaseFirestore.instance.collection('users');
+  final CollectionReference categoriesCollection = 
+      FirebaseFirestore.instance.collection('categories');
+  final CollectionReference colorsCollection = 
+      FirebaseFirestore.instance.collection('colors');
 
+  // --- 1. AMBIL KATEGORI (Untuk Home Page Chips) ---
+  Stream<List<String>> get categories {
+    return categoriesCollection
+        .orderBy('priority') // Kita akan beri nomor urut agar rapi
+        .snapshots()
+        .map((snapshot) {
+      return snapshot.docs.map((doc) => doc['name'] as String).toList();
+    });
+  }
+
+  // --- 2. AMBIL WARNA BERDASARKAN KATEGORI (Untuk Halaman Search/Detail) ---
+  Stream<List<Map<String, dynamic>>> getColorsByCategory(String category) {
+    Query query = colorsCollection;
+
+    if (category != "Semua") {
+      query = query.where('category', isEqualTo: category);
+    }
+
+    return query.snapshots().map((snapshot) {
+      return snapshot.docs.map((doc) {
+        final data = doc.data() as Map<String, dynamic>;
+        return {
+          'name': data['name'],
+          'hex': data['hex'],
+          'desc': data['desc'],
+          'category': data['category'],
+        };
+      }).toList();
+    });
+  }
+
+  // --- 3. SEEDING DATA (Jalankan Sekali Saja untuk Isi Database) ---
+  Future<void> seedInitialData() async {
+    // Data Dummy yang sudah kita siapkan
+    final List<Map<String, dynamic>> allColorData = [
+      {"category": "Minimalis", "name": "Chantilly Lace", "hex": 0xFFF5F5F5, "desc": "Putih bersih lembut."},
+      {"category": "Minimalis", "name": "White Dove", "hex": 0xFFF0EFE9, "desc": "Putih krem hangat."},
+      {"category": "Minimalis", "name": "Edgecomb Gray", "hex": 0xFFDCD6C9, "desc": "Abu-abu kecoklatan modern."},
+      {"category": "Minimalis", "name": "Black Tar", "hex": 0xFF2B2B2B, "desc": "Hitam arang aksen kuat."},
+      {"category": "Pastel", "name": "Honeydew", "hex": 0xFFD6EADF, "desc": "Hijau melon segar."},
+      {"category": "Pastel", "name": "Pastel Pink", "hex": 0xFFFFD1DC, "desc": "Merah muda klasik."},
+      {"category": "Pastel", "name": "Baby Blue", "hex": 0xFF89CFF0, "desc": "Biru langit cerah."},
+      {"category": "Bold", "name": "Prussian Blue", "hex": 0xFF003153, "desc": "Biru laut mewah."},
+      {"category": "Bold", "name": "Emerald Green", "hex": 0xFF50C878, "desc": "Hijau permata tajam."},
+      {"category": "Bold", "name": "Tangerine", "hex": 0xFFF28500, "desc": "Oranye jeruk energik."},
+      {"category": "Vintage", "name": "Moss Green", "hex": 0xFF8A9A5B, "desc": "Hijau lumut klasik."},
+      {"category": "Vintage", "name": "Peach Yellow", "hex": 0xFFFADFAD, "desc": "Kuning pucat retro."},
+    ];
+
+    final List<String> categoryList = ["Minimalis", "Pastel", "Bold", "Vintage"];
+
+    // A. Upload Kategori
+    for (var i = 0; i < categoryList.length; i++) {
+      // Gunakan nama kategori sebagai ID dokumen agar tidak duplikat
+      await categoriesCollection.doc(categoryList[i]).set({
+        'name': categoryList[i],
+        'priority': i + 1,
+      });
+    }
+
+    // B. Upload Warna
+    for (var color in allColorData) {
+      // Gunakan nama warna sebagai ID
+      await colorsCollection.doc(color['name']).set(color);
+    }
+  }
+  
   // --- EXISTING CODE ---
-  Future<void> updateUserData(String name, String email) async {
-    return await userCollection.doc(uid).set({
+  Future<void> updateUserData(String name, String email, {String? photoUrl}) async {
+    Map<String, dynamic> data = {
       'name': name,
       'email': email,
-    }, SetOptions(merge: true));
+    };
+    
+    // Jika ada photoUrl baru, tambahkan ke data yang akan disimpan
+    if (photoUrl != null) {
+      data['photo_url'] = photoUrl;
+    }
+
+    return await userCollection.doc(uid).set(data, SetOptions(merge: true));
   }
 
   Stream<DocumentSnapshot> get userData {
     return userCollection.doc(uid).snapshots();
   }
-  // ---------------------
-
-  // --- KODE BARU UNTUK BACKEND FAVORIT ---
 
   // Referensi ke sub-collection 'favorites' milik user tertentu
   CollectionReference get favoritesCollection {

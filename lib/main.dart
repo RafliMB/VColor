@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:vcolor_app/firebase_options.dart';
 import 'package:vcolor_app/pages/home_page.dart';
-import 'constants.dart';
 import 'services/auth_service.dart';
 import 'pages/login_page.dart';
 import 'pages/register_page.dart';
@@ -18,7 +17,6 @@ import 'pages/favorite_colors_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
@@ -37,10 +35,17 @@ class MyApp extends StatelessWidget {
         title: 'VColor',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
-          scaffoldBackgroundColor: AppColors.background,
-          primaryColor: AppColors.lemonYellow,
-          fontFamily: 'Poppins',
+          // Setup Modern Theme
           useMaterial3: true,
+          fontFamily: 'Poppins',
+          // Gunakan background putih gading/abu sangat muda agar bersih
+          scaffoldBackgroundColor: const Color(0xFFF8F9FD), 
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: const Color(0xFF6C63FF), // Ganti dengan warna brand utama Anda
+            surface: const Color(0xFFF8F9FD),
+          ),
+          // Hapus divider default pada list
+          dividerTheme: const DividerThemeData(color: Colors.transparent),
         ),
         home: const AuthWrapper(),
         routes: {
@@ -65,10 +70,6 @@ class AuthWrapper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final user = Provider.of<User?>(context);
-    if (user == null) {
-      return const LoginScreen();
-    } else {
-      return const MainNavScreen();
-    }
+    return user == null ? const LoginScreen() : const MainNavScreen();
   }
 }

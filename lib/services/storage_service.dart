@@ -1,35 +1,48 @@
 import 'dart:io';
-import 'package:firebase_storage/firebase_storage.dart';
-import 'dart:developer';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
 
 class StorageService {
-  final FirebaseStorage _storage = FirebaseStorage.instance;
+  // GANTI DENGAN DATA DARI DASHBOARD CLOUDINARY ANDA
+  final String cloudName = "dhqs0a0bh"; 
+  final String uploadPreset = "vcolor_preset"; // Pastikan mode UNSIGNED
 
-  // Fungsi untuk upload gambar kamera
-  Future<String?> uploadImage(File imageFile, String folderName) async {
+  Future<String?> uploadImage(File file, String folderName) async {
     try {
-      // Buat nama file unik berdasarkan waktu (timestamp)
-      String fileName = '${DateTime.now().millisecondsSinceEpoch}.jpg';
+      // URL API Cloudinary
+      final url = Uri.parse('https://api.cloudinary.com/v1_1/$cloudName/image/upload');
 
-      // Referensi path di Firebase Storage: images/scan_history/1709823.jpg
-      Reference ref = _storage.ref().child('images/$folderName/$fileName');
+      // Siapkan Request Multipart
+      final request = http.MultipartRequest('POST', url)
+        ..fields['upload_preset'] = uploadPreset
+        ..fields['folder'] = folderName // Cloudinary support folder otomatis
+        ..files.add(await http.MultipartFile.fromPath('file', file.path));
 
-      // Mulai upload
-      UploadTask uploadTask = ref.putFile(imageFile);
+      // Kirim Request
+      final response = await request.send();
 
-      // Tunggu hingga selesai
-      TaskSnapshot snapshot = await uploadTask;
+      // Baca Respon
+      final responseData = await response.stream.toBytes();
+      final responseString = String.fromCharCodes(responseData);
+      final jsonMap = jsonDecode(responseString);
 
-      // Ambil URL download agar bisa disimpan di database
-      String downloadUrl = await snapshot.ref.getDownloadURL();
-      return downloadUrl;
+      if (response.statusCode == 200) {
+        // Ambil URL aman (https)
+        return jsonMap['secure_url'];
+      } else {
+        print("[Cloudinary] Upload Failed: ${jsonMap['error']['message']}");
+        return null;
+      }
     } catch (e) {
-      log(
-        "Error uploading image",
-        error: e,
-        name: "StorageService", // Tag agar mudah difilter
-      );
+      print("[Cloudinary] Error: $e");
       return null;
     }
+  }
+
+  // Fungsi delete (Opsional, API delete butuh signature khusus, 
+  // untuk project mahasiswa biasanya skip saja atau biarkan file menumpuk karena gratis)
+  Future<void> deleteImage(String imageUrl) async {
+    // Kosongkan saja agar tidak error saat dipanggil
+    print("Delete image di-skip untuk Cloudinary Unsigned mode");
   }
 }

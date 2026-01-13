@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-import '../constants.dart';
-import '../services/auth_service.dart';
-import '../services/database_service.dart';
+import 'package:vcolor_app/services/auth_service.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -14,82 +12,146 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _confirmPasswordController = TextEditingController();
-  final AuthService _auth = AuthService();
+  final _formKey = GlobalKey<FormState>();
   bool _isLoading = false;
+  bool _obscurePassword = true;
 
-  void _register() async {
-    if (_passwordController.text != _confirmPasswordController.text) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Password tidak cocok")));
-      return;
-    }
-
-    setState(() => _isLoading = true);
-    try {
-      // 1. Buat Akun Auth
-      final user = await _auth.signUp(_emailController.text.trim(), _passwordController.text.trim());
+  void _handleRegister() async {
+    if (_formKey.currentState!.validate()) {
+      setState(() => _isLoading = true);
       
-      // 2. Simpan Nama ke Firestore Database
-      if (user != null) {
-        await DatabaseService(uid: user.uid).updateUserData(_nameController.text.trim(), _emailController.text.trim());
-        if (!mounted) return;
-        Navigator.pop(context); // Kembali ke Login atau biarkan AuthWrapper menangani
+      // PANGGILAN BARU: Mengirim 'name' ke service
+      final error = await AuthService().signUp(
+        email: _emailController.text.trim(),
+        password: _passwordController.text.trim(),
+        name: _nameController.text.trim(),
+      );
+
+      if (mounted) {
+        setState(() => _isLoading = false);
+        if (error == null) {
+          // Berhasil
+          Navigator.pop(context); // Kembali ke Login
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text("Akun berhasil dibuat! Silakan login."),
+            backgroundColor: Colors.green,
+          ));
+        } else {
+          // Gagal
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(error),
+            backgroundColor: Colors.red,
+          ));
+        }
       }
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFF8F9FD),
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.black87),
+          onPressed: () => Navigator.pop(context),
+        ),
+      ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.pop(context)),
-              const SizedBox(height: 20),
-              const Center(child: Text("Daftar Akun", style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: AppColors.textPrimary))),
-              const SizedBox(height: 40),
-              _buildFormGroup("Nama Pengguna", _nameController, false),
-              _buildFormGroup("Email", _emailController, false),
-              _buildFormGroup("Kata Sandi", _passwordController, true),
-              _buildFormGroup("Konfirmasi Kata Sandi", _confirmPasswordController, true),
-              const SizedBox(height: 40),
-              SizedBox(
-                width: double.infinity,
-                height: 55,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.darkButton, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30))),
-                  onPressed: _isLoading ? null : _register,
-                  child: _isLoading ? const CircularProgressIndicator(color: Colors.white) : const Text("Buat Akun", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                ),
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text("Buat Akun Baru", style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  Text("Mulai perjalanan desainmu hari ini", style: TextStyle(color: Colors.grey[600])),
+                  const SizedBox(height: 40),
+
+                  // Nama Lengkap
+                  _buildTextField(
+                    controller: _nameController,
+                    label: "Nama Lengkap",
+                    icon: Icons.person_outline_rounded,
+                    validator: (val) => val!.isEmpty ? "Nama wajib diisi" : null,
+                  ),
+                  const SizedBox(height: 20),
+
+                  // Email
+                  _buildTextField(
+                    controller: _emailController,
+                    label: "Email",
+                    icon: Icons.email_outlined,
+                    validator: (val) => !val!.contains("@") ? "Email tidak valid" : null,
+                  ),
+                  const SizedBox(height: 20),
+
+                  // Password
+                  _buildTextField(
+                    controller: _passwordController,
+                    label: "Password",
+                    icon: Icons.lock_outline,
+                    isPassword: true,
+                    obscureText: _obscurePassword,
+                    onTogglePassword: () => setState(() => _obscurePassword = !_obscurePassword),
+                    validator: (val) => val!.length < 6 ? "Minimal 6 karakter" : null,
+                  ),
+
+                  const SizedBox(height: 40),
+
+                  // Tombol Daftar
+                  SizedBox(
+                    height: 55,
+                    child: ElevatedButton(
+                      onPressed: _isLoading ? null : _handleRegister,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.black,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      ),
+                      child: _isLoading
+                          ? const CircularProgressIndicator(color: Colors.white)
+                          : const Text("Daftar Sekarang", style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildFormGroup(String label, TextEditingController controller, bool isPassword) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 20.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-          const SizedBox(height: 8),
-          Container(
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.black12)),
-            child: TextField(controller: controller, obscureText: isPassword, decoration: const InputDecoration(border: InputBorder.none, contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 14))),
-          ),
-        ],
+  Widget _buildTextField({
+    required TextEditingController controller,
+    required String label,
+    required IconData icon,
+    bool isPassword = false,
+    bool obscureText = false,
+    VoidCallback? onTogglePassword,
+    String? Function(String?)? validator,
+  }) {
+    return TextFormField(
+      controller: controller,
+      obscureText: obscureText,
+      validator: validator,
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon, color: Colors.grey),
+        suffixIcon: isPassword
+            ? IconButton(
+                icon: Icon(obscureText ? Icons.visibility_off : Icons.visibility, color: Colors.grey),
+                onPressed: onTogglePassword,
+              )
+            : null,
+        filled: true,
+        fillColor: Colors.white,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
       ),
     );
   }

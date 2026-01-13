@@ -1,344 +1,442 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:vcolor_app/services/database_service.dart';
-import 'package:vcolor_app/constants.dart';
-
 import 'history_detail_page.dart';
+import 'chat_page.dart';
 
-class HomeScreen extends StatelessWidget {
+// UBAH JADI STATEFULWIDGET
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  
+  // --- FUNGSI REFRESH ---
+  Future<void> _handleRefresh() async {
+    // 1. Reload data User dari server Firebase Auth
+    // Ini penting agar foto profil/nama yang baru diubah di Edit Profile terbaca di sini
+    await FirebaseAuth.instance.currentUser?.reload();
+    
+    // 2. SetState kosong berguna untuk memicu build ulang halaman
+    // sehingga tampilan mengambil data user terbaru
+    if (mounted) {
+      setState(() {});
+    }
+    
+    // Opsional: Beri jeda sedikit agar animasi loading terasa natural
+    await Future.delayed(const Duration(milliseconds: 500));
+  }
 
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        "Halo, ${user?.displayName?.split(' ')[0] ?? 'User'}",
-                        style: const TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                        ),
+        // --- WIDGET REFRESH INDICATOR ---
+        child: RefreshIndicator(
+          onRefresh: _handleRefresh, // Panggil fungsi saat ditarik
+          color: Colors.black, // Warna loading spinner
+          backgroundColor: Colors.white,
+          
+          child: SingleChildScrollView(
+            // Physics ini PENTING agar bisa ditarik meski konten sedikit
+            physics: const AlwaysScrollableScrollPhysics(), 
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 100),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // --- 1. HEADER (Greeting & Action Buttons) ---
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    // Sapaan
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            "Halo, ${user?.displayName?.split(' ')[0] ?? 'Desainer'}",
+                            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.black87,
+                                  fontSize: 24,
+                                ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            "Butuh inspirasi apa?",
+                            style: TextStyle(color: Colors.grey[500], fontSize: 14),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        "Mau desain warna apa hari ini?",
-                        style: TextStyle(color: Colors.grey[600], fontSize: 14),
-                      ),
-                    ],
-                  ),
-                  // Avatar Profile
-                  GestureDetector(
-                    onTap: () => Navigator.pushNamed(context, '/profile'),
-                    child: CircleAvatar(
-                      radius: 25,
-                      backgroundColor: Colors.grey.shade300,
-                      backgroundImage: user?.photoURL != null
-                          ? NetworkImage(user!.photoURL!)
-                          : null,
-                      child: user?.photoURL == null
-                          ? const Icon(Icons.person, color: Colors.grey)
-                          : null,
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
 
-              // --- SEARCH BAR ---
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 2,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(30),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.05),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
+                    // Action Buttons
+                    Row(
+                      children: [
+                        // TOMBOL CHAT
+                        GestureDetector(
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (context) => const ChatScreen()),
+                            );
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.grey.shade100),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.05),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: Icon(
+                              Icons.smart_toy_rounded,
+                              color: Theme.of(context).primaryColor,
+                              size: 24,
+                            ),
+                          ),
+                        ),
+                        
+                        const SizedBox(width: 12),
+
+                        // TOMBOL PROFIL
+                        GestureDetector(
+                          onTap: () => Navigator.pushNamed(context, '/profile'),
+                          child: Container(
+                            padding: const EdgeInsets.all(3),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 2),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.1),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: CircleAvatar(
+                              radius: 20,
+                              backgroundColor: Colors.grey.shade200,
+                              backgroundImage: user?.photoURL != null
+                                  ? NetworkImage(user!.photoURL!)
+                                  : null,
+                              child: user?.photoURL == null
+                                  ? const Icon(Icons.person, color: Colors.grey)
+                                  : null,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-                child: TextField(
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: (value) {
-                    if (value.isNotEmpty) {
-                      Navigator.pushNamed(context, '/search', arguments: value);
+                
+                const SizedBox(height: 32),
+
+                // --- 2. KATEGORI CHIPS (Dinamis Firestore) ---
+                StreamBuilder<List<String>>(
+                  stream: DatabaseService(uid: user?.uid ?? '').categories,
+                  builder: (context, snapshot) {
+                    List<String> categories = [];
+                    categories.add("Semua");
+                    if (snapshot.hasData) {
+                      categories.addAll(snapshot.data!);
                     }
+
+                    return SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      physics: const BouncingScrollPhysics(),
+                      clipBehavior: Clip.none, 
+                      child: Row(
+                        children: categories.map((category) {
+                          final isSelected = category == "Semua"; 
+                          return GestureDetector(
+                            onTap: () {
+                              Navigator.pushNamed(
+                                context, 
+                                '/search', 
+                                arguments: category 
+                              );
+                            },
+                            child: Container(
+                              margin: const EdgeInsets.only(right: 12),
+                              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                              decoration: BoxDecoration(
+                                color: isSelected ? const Color(0xFF2C2C2C) : Colors.white,
+                                borderRadius: BorderRadius.circular(30),
+                                boxShadow: [
+                                  if (!isSelected)
+                                    BoxShadow(
+                                      color: Colors.grey.withOpacity(0.08),
+                                      blurRadius: 10,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                ],
+                              ),
+                              child: Text(
+                                category,
+                                style: TextStyle(
+                                  color: isSelected ? Colors.white : Colors.grey[600],
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    );
                   },
-                  decoration: const InputDecoration(
-                    icon: Icon(Icons.search, color: Colors.black),
-                    hintText: "Cari inspirasi warna...",
-                    hintStyle: TextStyle(color: Colors.grey),
-                    border: InputBorder.none,
+                ),
+
+                const SizedBox(height: 36),
+
+                // --- 3. INSPIRASI (Pilihan Editor) ---
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      "Pilihan Editor",
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    ),
+                    GestureDetector(
+                      onTap: () => Navigator.pushNamed(context, '/search', arguments: "Semua"),
+                      child: Text(
+                        "Lihat Semua",
+                        style: TextStyle(fontSize: 12, color: Colors.grey[500], fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                
+                SizedBox(
+                  height: 180,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    clipBehavior: Clip.none,
+                    itemCount: 3,
+                    separatorBuilder: (ctx, i) => const SizedBox(width: 16),
+                    itemBuilder: (ctx, i) {
+                      final colors = [
+                        {"name": "Nordic Blue", "hex": 0xFF8FA3B8, "desc": "Ketenangan & Fokus"},
+                        {"name": "Soft Clay", "hex": 0xFFD6A692, "desc": "Hangat & Nyaman"},
+                        {"name": "Olive Green", "hex": 0xFF96A074, "desc": "Alami & Segar"},
+                      ];
+                      final colorData = colors[i];
+                      final colorHex = Color(colorData['hex'] as int);
+
+                      return GestureDetector(
+                        onTap: () {
+                          Navigator.pushNamed(context, '/detail', arguments: colorData);
+                        },
+                        child: Container(
+                          width: 140,
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: colorHex,
+                            borderRadius: BorderRadius.circular(28),
+                            boxShadow: [
+                              BoxShadow(
+                                color: colorHex.withValues(alpha: 0.4),
+                                blurRadius: 16,
+                                offset: const Offset(0, 8),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Align(
+                                alignment: Alignment.topRight,
+                                child: Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.2),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(Icons.arrow_outward_rounded, color: Colors.white, size: 16),
+                                ),
+                              ),
+                              const Spacer(),
+                              Text(
+                                colorData['name'] as String,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 18,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                colorData['desc'] as String,
+                                style: TextStyle(
+                                  color: Colors.white.withOpacity(0.9),
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
-              ),
 
-              const SizedBox(height: 30),
+                const SizedBox(height: 40),
 
-              // --- TITLE RIWAYAT ---
-              const Text(
-                "Riwayat Desain",
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 16),
+                // --- 4. RIWAYAT DESAIN ---
+                const Text(
+                  "Riwayat Desain",
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 16),
 
-              // --- LIST RIWAYAT DARI FIREBASE ---
-              user == null
-                  ? const Center(
-                      child: Text("Silakan login untuk melihat riwayat"),
-                    )
-                  : StreamBuilder<List<Map<String, dynamic>>>(
-                      stream: DatabaseService(uid: user.uid).scanHistory,
-                      builder: (context, snapshot) {
-                        // 1. Loading
-                        if (snapshot.connectionState ==
-                            ConnectionState.waiting) {
-                          return const Center(
-                            child: CircularProgressIndicator(),
+                user == null
+                    ? const Center(child: Padding(padding: EdgeInsets.all(20), child: Text("Silakan login")))
+                    : StreamBuilder<List<Map<String, dynamic>>>(
+                        stream: DatabaseService(uid: user.uid).scanHistory,
+                        builder: (context, snapshot) {
+                          if (snapshot.connectionState == ConnectionState.waiting) {
+                            return const Center(child: CircularProgressIndicator());
+                          }
+                          
+                          final historyList = snapshot.data ?? [];
+                          if (historyList.isEmpty) return _buildEmptyState();
+
+                          return ListView.separated(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            itemCount: historyList.length,
+                            separatorBuilder: (ctx, i) => const SizedBox(height: 20),
+                            itemBuilder: (ctx, i) {
+                              final item = historyList[i];
+                              return TweenAnimationBuilder<double>(
+                                tween: Tween(begin: 0, end: 1),
+                                duration: Duration(milliseconds: 600 + (i * 100)),
+                                curve: Curves.easeOutCubic,
+                                builder: (context, value, child) {
+                                  return Transform.translate(
+                                    offset: Offset(0, 30 * (1 - value)),
+                                    child: Opacity(opacity: value, child: child),
+                                  );
+                                },
+                                child: _buildHistoryItem(context, item, user),
+                              );
+                            },
                           );
-                        }
-
-                        // 2. Error
-                        if (snapshot.hasError) {
-                          return Center(
-                            child: Text("Error: ${snapshot.error}"),
-                          );
-                        }
-
-                        // 3. Data Kosong
-                        final historyList = snapshot.data ?? [];
-                        if (historyList.isEmpty) {
-                          return _buildEmptyState();
-                        }
-
-                        // 4. Tampilkan Data
-                        return ListView.separated(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: historyList.length,
-                          separatorBuilder: (ctx, i) =>
-                              const SizedBox(height: 16),
-                          itemBuilder: (ctx, i) {
-                            final item = historyList[i];
-                            return _buildHistoryItem(ctx, item, user);
-                          },
-                        );
-                      },
-                    ),
-
-              const SizedBox(
-                height: 80,
-              ), // Jarak agar tidak tertutup navbar bawah
-            ],
+                        },
+                      ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  // Widget Tampilan Kosong (Jika belum ada history)
+  // --- WIDGET HELPER TETAP SAMA ---
   Widget _buildEmptyState() {
     return Container(
-      padding: const EdgeInsets.all(30),
+      padding: const EdgeInsets.all(32),
       width: double.infinity,
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: Colors.grey.shade100),
       ),
       child: Column(
         children: [
-          Icon(
-            Icons.format_paint_outlined,
-            size: 48,
-            color: Colors.grey.shade300,
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            "Belum ada riwayat",
-            style: TextStyle(color: Colors.grey, fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            "Mulai foto ruanganmu sekarang!",
-            style: TextStyle(color: Colors.grey, fontSize: 12),
-          ),
+          Icon(Icons.palette_outlined, size: 48, color: Colors.grey[300]),
+          const SizedBox(height: 12),
+          Text("Belum ada riwayat", style: TextStyle(color: Colors.grey[400])),
         ],
       ),
     );
   }
 
-  // Widget Item Riwayat
-  // Widget Item Riwayat dengan Fitur Geser Hapus (Swipe to Delete)
-  Widget _buildHistoryItem(
-    BuildContext context,
-    Map<String, dynamic> item,
-    User user,
-  ) {
+  Widget _buildHistoryItem(BuildContext context, Map<String, dynamic> item, User user) {
     return Dismissible(
-      key: Key(item['id']), // ID Dokumen Firestore (Wajib Unik)
-      direction: DismissDirection.endToStart, // Geser dari kanan ke kiri
-      // Tampilan Background saat digeser (Warna Merah + Ikon Sampah)
+      key: Key(item['id']),
+      direction: DismissDirection.endToStart,
       background: Container(
         alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 20.0),
-        decoration: BoxDecoration(
-          color: Colors.red.shade400,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: const Icon(Icons.delete, color: Colors.white, size: 30),
+        padding: const EdgeInsets.only(right: 24),
+        decoration: BoxDecoration(color: const Color(0xFFFFE5E5), borderRadius: BorderRadius.circular(24)),
+        child: const Icon(Icons.delete_outline, color: Colors.red),
       ),
-
-      // Dialog Konfirmasi sebelum hapus
-      confirmDismiss: (direction) async {
-        return await showDialog(
-          context: context,
-          builder: (BuildContext context) {
-            return AlertDialog(
-              title: const Text("Hapus Riwayat?"),
-              content: const Text(
-                "Data yang dihapus tidak dapat dikembalikan.",
-              ),
-              actions: <Widget>[
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(false),
-                  child: const Text(
-                    "Batal",
-                    style: TextStyle(color: Colors.grey),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(true),
-                  child: const Text(
-                    "Hapus",
-                    style: TextStyle(
-                      color: Colors.red,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
-        );
-      },
-
-      // Aksi saat benar-benar dihapus (dikonfirmasi)
-      onDismissed: (direction) async {
-        // Panggil Service Hapus
-        await DatabaseService(uid: user.uid).deleteScanHistory(item['id']);
-
-        // (Opsional) Tampilkan SnackBar kecil
-        if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Riwayat dihapus"),
-            duration: Duration(seconds: 1),
-          ),
-        );
-      },
-
-      // --- KONTEN KARTU ASLI ANDA ---
+      onDismissed: (_) => DatabaseService(uid: user.uid).deleteScanHistory(item['id']),
       child: GestureDetector(
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => HistoryDetailPage(historyData: item),
-            ),
-          );
-        },
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => HistoryDetailPage(historyData: item)),
+        ),
         child: Container(
           height: 100,
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(24),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.05),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
+                color: Colors.grey.withOpacity(0.06),
+                blurRadius: 20,
+                offset: const Offset(0, 8),
               ),
             ],
           ),
           child: Row(
             children: [
-              // Gambar Thumbnail
-              ClipRRect(
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(16),
-                  bottomLeft: Radius.circular(16),
-                ),
-                child: Image.network(
-                  item['image_url'],
-                  width: 100,
-                  height: 100,
-                  fit: BoxFit.cover,
-                  errorBuilder: (ctx, err, stack) => Container(
-                    width: 100,
-                    color: Colors.grey.shade200,
-                    child: const Icon(Icons.broken_image, color: Colors.grey),
+              Padding(
+                padding: const EdgeInsets.all(10.0),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: Image.network(
+                    item['image_url'],
+                    width: 80, height: 80, fit: BoxFit.cover,
+                    errorBuilder: (ctx, _, __) => Container(width: 80, height: 80, color: Colors.grey[100]),
                   ),
                 ),
               ),
-
-              // Info Warna
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
                         item['color_name'] ?? "Warna Kustom",
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 6),
                       Row(
                         children: [
                           Container(
-                            width: 16,
-                            height: 16,
+                            width: 12, height: 12,
                             decoration: BoxDecoration(
                               color: Color(item['color_value']),
                               shape: BoxShape.circle,
-                              border: Border.all(color: Colors.grey.shade300),
                             ),
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 6),
                           Text(
-                            "Geser kiri utk hapus",
-                            style: TextStyle(
-                              color: Colors.grey[400],
-                              fontSize: 10,
-                            ),
+                            "#${Color(item['color_value']).value.toRadixString(16).substring(2).toUpperCase()}",
+                            style: TextStyle(color: Colors.grey[600], fontSize: 12),
                           ),
                         ],
                       ),
