@@ -1,11 +1,19 @@
 import 'package:flutter/material.dart';
-import '../services/api_service.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'dart:ui';
+import '../services/api_service.dart';
+import '../services/database_service.dart';
+import '../widgets/color_composition_widget.dart'; 
 
 class HistoryDetailPage extends StatefulWidget {
   final Map<String, dynamic> historyData;
+  final String documentId; 
 
-  const HistoryDetailPage({super.key, required this.historyData});
+  const HistoryDetailPage({
+    super.key, 
+    required this.historyData,
+    required this.documentId, 
+  });
 
   @override
   State<HistoryDetailPage> createState() => _HistoryDetailPageState();
@@ -15,32 +23,81 @@ class _HistoryDetailPageState extends State<HistoryDetailPage> {
   late String currentImageUrl;
   late String originalImageUrl;
   late Color currentColor;
-  late String colorName;
+  
+  // Ganti variabel String biasa dengan TextEditingController untuk fitur edit
+  late TextEditingController _titleController;
 
   bool isComparing = false;
   bool isProcessing = false;
   bool canRecolor = false;
+  bool hasChanges = false; 
 
-  // Data Simulasi
+  // Info Cat (Placeholder)
   Map<String, String> paintInfo = {
-    "code": "NP OW 1002 P",
-    "product": "Nippon Weatherbond",
-    "base": "Base A",
-    "formula": "2x White, 1x Yellow Oxide",
+    "code": "#FFFFFF",
+    "product": "Kode Warna",
   };
 
-  // Pilihan warna untuk recolor
+// Daftar warna lengkap (Preset Cat Dinding)
   final List<Color> colorOptions = [
+    // --- NETRAL & PUTIH ---
     Colors.white,
-    const Color(0xFFD32F2F),
-    const Color(0xFF388E3C),
-    const Color(0xFF1976D2),
-    const Color(0xFFFBC02D),
-    const Color(0xFF7B1FA2),
-    const Color(0xFF8D6E63),
-    const Color(0xFF212121),
-    Colors.teal,
+    const Color(0xFFF5F5DC), // Beige
+    const Color(0xFFFFFDD0), // Cream
+    const Color(0xFFFFFFF0), // Ivory
+    const Color(0xFFE0E0E0), // Light Grey
+    Colors.grey,
+    Colors.blueGrey,
+    const Color(0xFF212121), // Dark Charcoal
+    Colors.black,
+
+    // --- COKLAT & HANGAT ---
+    const Color(0xFFD7CCC8), // Light Brown
+    const Color(0xFF8D6E63), // Brown
+    const Color(0xFF5D4037), // Dark Brown
+    const Color(0xFF795548), // Coffee
+    const Color(0xFFFFCCBC), // Peach
+
+    // --- MERAH & PINK ---
+    Colors.redAccent,
+    const Color(0xFFD32F2F), // Red Bold
+    const Color(0xFFE91E63), // Pink
+    const Color(0xFFFFC0CB), // Soft Pink
+    const Color(0xFFFF80AB), // Rose
+
+    // --- KUNING & ORANYE ---
+    const Color(0xFFFFF9C4), // Light Yellow
+    Colors.yellow,
+    Colors.amber,
     Colors.orangeAccent,
+    const Color(0xFFFF5722), // Deep Orange
+    const Color(0xFFFFD700), // Gold
+
+    // --- HIJAU ---
+    const Color(0xFFDCEDC8), // Light Green
+    Colors.lightGreen,
+    Colors.green,
+    const Color(0xFF388E3C), // Forest Green
+    Colors.teal,
+    const Color(0xFF004D40), // Dark Teal
+    Colors.lime,
+    const Color(0xFF558B2F), // Olive
+
+    // --- BIRU ---
+    const Color(0xFFBBDEFB), // Pale Blue
+    Colors.lightBlueAccent,
+    Colors.blue,
+    const Color(0xFF1565C0), // Blue Bold
+    const Color(0xFF0D47A1), // Navy Blue
+    const Color(0xFF40E0D0), // Turquoise
+    Colors.cyan,
+
+    // --- UNGU ---
+    const Color(0xFFE1BEE7), // Lavender
+    const Color(0xFFBA68C8), // Medium Purple
+    Colors.deepPurpleAccent,
+    const Color(0xFF4A148C), // Dark Purple
+    const Color(0xFF7B1FA2), // Violet
   ];
 
   @override
@@ -49,74 +106,51 @@ class _HistoryDetailPageState extends State<HistoryDetailPage> {
     currentImageUrl = widget.historyData['image_url'] ?? '';
     originalImageUrl = widget.historyData['original_url'] ?? '';
     currentColor = Color(widget.historyData['color_value'] ?? 0xFFFFFFFF);
-    colorName = widget.historyData['color_name'] ?? 'Warna Tanpa Nama';
+    
+    // 1. Inisialisasi Controller dengan nama dari database
+    _titleController = TextEditingController(
+      text: widget.historyData['color_name'] ?? 'Warna Tanpa Nama'
+    );
 
-    // Cek ketersediaan fitur recolor
     final maskId = widget.historyData['mask_id'];
     final sourceId = widget.historyData['source_id'];
 
-    if (maskId != null &&
-        maskId.toString().isNotEmpty &&
-        sourceId != null &&
-        sourceId.toString().isNotEmpty) {
+    if (maskId != null && maskId.toString().isNotEmpty && sourceId != null && sourceId.toString().isNotEmpty) {
       canRecolor = true;
     }
-
     _generatePaintInfo(currentColor);
   }
 
+  @override
+  void dispose() {
+    _titleController.dispose(); // Jangan lupa dispose controller
+    super.dispose();
+  }
+
   void _generatePaintInfo(Color c) {
-    int r = (c.r * 255).round();
-    int g = (c.g * 255).round();
-    int b = (c.b * 255).round();
-
-    String code = "NP N-${(r + g + b) ~/ 3}";
-    String base = "Base A";
-    String formula = "Standar";
-
-    // Logika sederhana simulasi kode cat
-    if (r > g && r > b) {
-      code = "NP R-${r ~/ 2} (Red)";
-    } else if (g > r && g > b) {
-      code = "NP G-${g ~/ 2} (Green)";
-    } else if (b > r && b > g) {
-      code = "NP B-${b ~/ 2} (Blue)";
+    String hexCode = '#${c.value.toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';
+    if (mounted) {
+      setState(() {
+        paintInfo = {
+          "code": hexCode,
+          "product": "Hex Color",
+        };
+      });
     }
-
-    double brightness = (r * 0.299 + g * 0.587 + b * 0.114);
-    if (brightness > 200) {
-      base = "Base A (Pastel)";
-      formula = "Pigmen Ringan";
-    } else if (brightness > 100) {
-      base = "Base B (Medium)";
-      formula = "Pigmen Sedang";
-    } else {
-      base = "Base D (Deep)";
-      formula = "Pigmen Pekat";
-    }
-
-    setState(() {
-      paintInfo = {
-        "code": code,
-        "product": "Nippon Weatherbond",
-        "base": base,
-        "formula": formula,
-      };
-    });
   }
 
   Future<void> _updateColor(Color color) async {
     if (!canRecolor || isProcessing) return;
+    if (currentColor.value == color.value) return;
 
     setState(() {
       isProcessing = true;
-      currentColor = color; // Update UI langsung agar responsif
+      currentColor = color;
+      _generatePaintInfo(color);
     });
 
-    _generatePaintInfo(color); // Update info cat langsung
-
     try {
-      String hexColor = '#${color.toARGB32().toRadixString(16).substring(2)}';
+      String hexColor = '#${color.value.toRadixString(16).padLeft(8, '0').substring(2)}';
 
       final result = await ApiService().recolorImage(
         maskId: widget.historyData['mask_id'],
@@ -127,15 +161,48 @@ class _HistoryDetailPageState extends State<HistoryDetailPage> {
       if (!mounted) return;
 
       setState(() {
-        currentImageUrl =
-            result['result_url'] +
-            "?t=${DateTime.now().millisecondsSinceEpoch}";
+        currentImageUrl = result['result_url'] + "?t=${DateTime.now().millisecondsSinceEpoch}";
+        hasChanges = true;
+        
+        // 2. PERUBAHAN: Hapus baris yang mengubah nama otomatis
+        // colorName = "Warna Baru ..."; <--- DIHAPUS
       });
+
     } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Gagal update warna: $e")));
+    } finally {
+      if (mounted) setState(() => isProcessing = false);
+    }
+  }
+
+  Future<void> _updateExistingHistory() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    setState(() => isProcessing = true);
+
+    try {
+      await DatabaseService(uid: user.uid).updateHistory(
+        docId: widget.documentId, 
+        imageUrl: currentImageUrl,
+        colorName: _titleController.text, // 3. Simpan nama dari input user
+        colorValue: currentColor.value,
+      );
+
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text("Gagal: $e")));
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Riwayat berhasil diperbarui!"),
+          backgroundColor: Colors.green,
+          duration: Duration(seconds: 2),
+        ),
+      );
+      
+      setState(() => hasChanges = false); 
+
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Gagal menyimpan: $e")));
     } finally {
       if (mounted) setState(() => isProcessing = false);
     }
@@ -144,106 +211,67 @@ class _HistoryDetailPageState extends State<HistoryDetailPage> {
   @override
   Widget build(BuildContext context) {
     final bool isDarkColor = currentColor.computeLuminance() < 0.5;
-    // Kita naikkan sedikit tinggi header agar portrait lebih lega (misal 50% layar)
     final double headerHeight = MediaQuery.of(context).size.height * 0.50;
 
     return Scaffold(
       backgroundColor: Colors.white,
+      // Tombol simpan muncul jika ada perubahan warna ATAU perubahan teks
+      floatingActionButton: hasChanges 
+          ? FloatingActionButton.extended(
+              onPressed: isProcessing ? null : _updateExistingHistory,
+              backgroundColor: Colors.black,
+              icon: const Icon(Icons.save_as_rounded, color: Colors.white),
+              label: const Text("Simpan Perubahan", style: TextStyle(color: Colors.white)),
+            )
+          : null,
       body: Stack(
         children: [
-          // --- 1. GAMBAR HEADER DENGAN BLURRED BACKGROUND ---
+          // 1. GAMBAR HEADER
           Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: headerHeight,
+            top: 0, left: 0, right: 0, height: headerHeight,
             child: GestureDetector(
               onLongPressStart: (_) {
-                if (originalImageUrl.isNotEmpty)
-                  setState(() => isComparing = true);
+                if (originalImageUrl.isNotEmpty) setState(() => isComparing = true);
               },
               onLongPressEnd: (_) => setState(() => isComparing = false),
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  // A. LAYER BACKGROUND (Buram & Gelap)
                   Image.network(
                     isComparing ? originalImageUrl : currentImageUrl,
-                    fit: BoxFit.cover, // Memenuhi area
+                    fit: BoxFit.cover,
                   ),
-                  // Efek Blur dan Gelap di atas background
                   Positioned.fill(
                     child: BackdropFilter(
                       filter: ImageFilter.blur(sigmaX: 20.0, sigmaY: 20.0),
-                      child: Container(
-                        color: Colors.black.withOpacity(
-                          0.4,
-                        ), // Overlay gelap agar konten di bawahnya terbaca
-                      ),
+                      child: Container(color: Colors.black.withOpacity(0.4)),
                     ),
                   ),
-
-                  // B. LAYER GAMBAR UTAMA (Utuh/Contain)
                   Center(
                     child: AnimatedSwitcher(
                       duration: const Duration(milliseconds: 300),
                       child: Image.network(
                         isComparing ? originalImageUrl : currentImageUrl,
                         key: ValueKey(isComparing ? "orig" : currentImageUrl),
-                        fit:
-                            BoxFit.contain, // Pastikan seluruh gambar terlihat!
-                        errorBuilder: (_, __, ___) =>
-                            const Icon(Icons.broken_image, color: Colors.white),
+                        fit: BoxFit.contain,
+                        loadingBuilder: (context, child, loadingProgress) {
+                          if (loadingProgress == null) return child;
+                          return const Center(child: CircularProgressIndicator(color: Colors.white));
+                        },
+                        errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, color: Colors.white, size: 50),
                       ),
                     ),
                   ),
-
-                  // Overlay Loading (Tetap di paling atas)
                   if (isProcessing)
                     Container(
-                      color: Colors.black45,
+                      color: Colors.black54,
                       child: const Center(
-                        child: CircularProgressIndicator(color: Colors.white),
-                      ),
-                    ),
-
-                  // Indikator "Tahan untuk Bandingkan" (Tetap sama)
-                  if (originalImageUrl.isNotEmpty && !isProcessing)
-                    Positioned(
-                      bottom:
-                          16 +
-                          30, // Naikkan sedikit agar tidak tertutup rounded sheet
-                      right: 16,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.black54,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: Colors.white24),
-                        ),
-                        child: Row(
+                        child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
-                              isComparing
-                                  ? Icons.visibility_off
-                                  : Icons.visibility,
-                              color: Colors.white,
-                              size: 14,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              isComparing
-                                  ? "Lepas untuk Hasil"
-                                  : "Tahan: Original",
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                              ),
-                            ),
+                            CircularProgressIndicator(color: Colors.white),
+                            SizedBox(height: 10),
+                            Text("Memproses...", style: TextStyle(color: Colors.white))
                           ],
                         ),
                       ),
@@ -253,12 +281,12 @@ class _HistoryDetailPageState extends State<HistoryDetailPage> {
             ),
           ),
 
-          // Tombol Back (Tetap sama)
+          // Tombol Back
           Positioned(
             top: MediaQuery.of(context).padding.top + 10,
             left: 16,
             child: CircleAvatar(
-              backgroundColor: Colors.black38, // Sedikit lebih gelap
+              backgroundColor: Colors.black38,
               child: IconButton(
                 icon: const Icon(Icons.arrow_back, color: Colors.white),
                 onPressed: () => Navigator.pop(context),
@@ -266,9 +294,9 @@ class _HistoryDetailPageState extends State<HistoryDetailPage> {
             ),
           ),
 
-          // --- 2. BOTTOM SHEET INFO (Draggable / Scrollable) ---
+          // 2. BOTTOM SHEET INFO
           Positioned.fill(
-            top: headerHeight - 30, // Overlap sedikit
+            top: headerHeight - 30,
             child: Container(
               decoration: const BoxDecoration(
                 color: Colors.white,
@@ -276,13 +304,7 @@ class _HistoryDetailPageState extends State<HistoryDetailPage> {
                   topLeft: Radius.circular(30),
                   topRight: Radius.circular(30),
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black12,
-                    blurRadius: 20,
-                    offset: Offset(0, -5),
-                  ),
-                ],
+                boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 20, offset: Offset(0, -5))],
               ),
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
@@ -290,156 +312,86 @@ class _HistoryDetailPageState extends State<HistoryDetailPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Handle Bar (Hiasan visual)
                     Center(
                       child: Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: Colors.grey[300],
-                          borderRadius: BorderRadius.circular(2),
-                        ),
+                        width: 40, height: 4,
+                        decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(2)),
                       ),
                     ),
                     const SizedBox(height: 20),
 
-                    // Judul Project
-                    Text(
-                      colorName,
-                      style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
-                      ),
+                    // 4. JUDUL YANG BISA DIEDIT
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _titleController,
+                            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+                            decoration: const InputDecoration(
+                              border: InputBorder.none,
+                              hintText: "Beri nama warna ini...",
+                              hintStyle: TextStyle(color: Colors.grey),
+                              suffixIcon: Icon(Icons.edit, color: Colors.black26),
+                            ),
+                            onChanged: (val) {
+                              // Aktifkan tombol simpan jika user mengetik
+                              if (!hasChanges) {
+                                setState(() => hasChanges = true);
+                              }
+                            },
+                          ),
+                        ),
+                      ],
                     ),
-                    const Text(
-                      "Disimpan pada Riwayat Desain",
-                      style: TextStyle(color: Colors.grey, fontSize: 14),
+                    Text(
+                      hasChanges ? "Belum disimpan" : "Tersimpan",
+                      style: TextStyle(color: hasChanges ? Colors.orange : Colors.grey),
                     ),
 
                     const SizedBox(height: 30),
 
-                    // KARTU SPESIFIKASI CAT (Paint Spec Card)
+                    // Info Warna Card
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
-                        color: currentColor, // Warna background sesuai cat
+                        color: currentColor,
                         borderRadius: BorderRadius.circular(24),
-                        boxShadow: [
-                          BoxShadow(
-                            color: currentColor.withOpacity(0.4),
-                            blurRadius: 15,
-                            offset: const Offset(0, 8),
-                          ),
-                        ],
+                        boxShadow: [BoxShadow(color: currentColor.withOpacity(0.4), blurRadius: 15, offset: const Offset(0, 8))],
+                        border: Border.all(color: Colors.grey.shade200),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              // Icon Cat
-                              Container(
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withOpacity(0.2),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(
-                                  Icons.format_paint_rounded,
-                                  color: isDarkColor
-                                      ? Colors.white
-                                      : Colors.black54,
-                                ),
-                              ),
-                              // Kode HEX
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: isDarkColor
-                                      ? Colors.white
-                                      : Colors.black87,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  "#${currentColor.value.toRadixString(16).substring(2).toUpperCase()}",
-                                  style: TextStyle(
-                                    color: isDarkColor
-                                        ? Colors.black87
-                                        : Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 20),
-
-                          // Detail Info
-                          Text(
-                            paintInfo['product']!,
-                            style: TextStyle(
-                              color: isDarkColor
-                                  ? Colors.white70
-                                  : Colors.black54,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 1,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            paintInfo['code']!,
-                            style: TextStyle(
-                              color: isDarkColor
-                                  ? Colors.white
-                                  : Colors.black87,
-                              fontSize: 28,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Divider(
-                            color: isDarkColor
-                                ? Colors.white24
-                                : Colors.black12,
-                          ),
-                          const SizedBox(height: 12),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              _buildSpecItem(
-                                "BASE",
-                                paintInfo['base']!,
-                                isDarkColor,
-                              ),
-                              _buildSpecItem(
-                                "FORMULA",
-                                paintInfo['formula']!,
-                                isDarkColor,
-                              ),
-                            ],
-                          ),
+                           Text(
+                             paintInfo['product']!, 
+                             style: TextStyle(
+                               color: isDarkColor ? Colors.white70 : Colors.black54,
+                               fontSize: 14,
+                             )
+                           ),
+                           Text(
+                             paintInfo['code']!, 
+                             style: TextStyle(
+                               color: isDarkColor ? Colors.white : Colors.black87, 
+                               fontSize: 28, 
+                               fontWeight: FontWeight.bold
+                             )
+                           ),
                         ],
                       ),
                     ),
 
                     const SizedBox(height: 30),
 
-                    // SECTION RECOLOR
+                    // Widget Komposisi Warna
+                    ColorCompositionWidget(targetColor: currentColor),
+
+                    const SizedBox(height: 30),
+
+                    // Color Picker
                     if (canRecolor) ...[
-                      const Text(
-                        "Eksplorasi Warna Lain",
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                      const Text("Ubah Warna", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 16),
                       SizedBox(
                         height: 60,
@@ -447,12 +399,10 @@ class _HistoryDetailPageState extends State<HistoryDetailPage> {
                           scrollDirection: Axis.horizontal,
                           physics: const BouncingScrollPhysics(),
                           itemCount: colorOptions.length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(width: 16),
+                          separatorBuilder: (_, __) => const SizedBox(width: 16),
                           itemBuilder: (context, index) {
                             final color = colorOptions[index];
-                            final isSelected =
-                                currentColor.value == color.value;
+                            final isSelected = currentColor.value == color.value;
                             return GestureDetector(
                               onTap: () => _updateColor(color),
                               child: AnimatedContainer(
@@ -462,79 +412,16 @@ class _HistoryDetailPageState extends State<HistoryDetailPage> {
                                 decoration: BoxDecoration(
                                   color: color,
                                   shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: isSelected
-                                        ? Colors.black87
-                                        : Colors.grey.shade200,
-                                    width: isSelected ? 3 : 1,
-                                  ),
-                                  boxShadow: isSelected
-                                      ? [
-                                          BoxShadow(
-                                            color: color.withOpacity(0.4),
-                                            blurRadius: 10,
-                                            offset: const Offset(0, 4),
-                                          ),
-                                        ]
-                                      : [],
+                                  border: Border.all(color: isSelected ? Colors.black87 : Colors.grey.shade200, width: 2),
                                 ),
-                                child: isSelected
-                                    ? const Icon(
-                                        Icons.check,
-                                        color: Colors.white,
-                                        size: 24,
-                                      )
-                                    : null,
+                                child: isSelected ? const Icon(Icons.check, color: Colors.white) : null,
                               ),
                             );
                           },
                         ),
                       ),
-                    ] else ...[
-                      // Tampilan Legacy (Jika tidak bisa recolor)
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Colors.grey[50],
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: Colors.grey[200]!),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.history_edu,
-                              color: Colors.grey[400],
-                              size: 30,
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    "Arsip Lama",
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.grey[700],
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    "Fitur ubah warna tidak tersedia untuk desain ini.",
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: Colors.grey[500],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                      const SizedBox(height: 80), 
                     ],
-
-                    const SizedBox(height: 40), // Bottom padding
                   ],
                 ),
               ),
@@ -542,32 +429,6 @@ class _HistoryDetailPageState extends State<HistoryDetailPage> {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildSpecItem(String label, String value, bool isDarkBg) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            color: isDarkBg ? Colors.white54 : Colors.black38,
-            fontSize: 10,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1.5,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          value,
-          style: TextStyle(
-            color: isDarkBg ? Colors.white : Colors.black87,
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
     );
   }
 }

@@ -17,7 +17,7 @@ class StorageService {
         ..fields['upload_preset'] = uploadPreset
         ..fields['folder'] = folderName // Cloudinary support folder otomatis
         ..files.add(await http.MultipartFile.fromPath('file', file.path));
-
+  
       // Kirim Request
       final response = await request.send();
 

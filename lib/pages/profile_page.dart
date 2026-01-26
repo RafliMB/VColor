@@ -1,19 +1,132 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:vcolor_app/services/auth_service.dart';
-import 'package:vcolor_app/services/database_service.dart'; // Import DatabaseService
+import 'package:vcolor_app/services/database_service.dart';
+import 'package:vcolor_app/services/api_service.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
+  // --- LOGIC: POPUP RATING FORM ---
+  void _showRatingForm(BuildContext context, User user) {
+    final TextEditingController feedbackController = TextEditingController();
+    int selectedRating = 5;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(25.0)),
+      ),
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (BuildContext context, StateSetter setModalState) {
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).viewInsets.bottom,
+                top: 24, left: 24, right: 24
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    "Beri Rating & Ulasan",
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  Text("Halo ${user.displayName}, bagaimana pengalamanmu?", 
+                    style: TextStyle(color: Colors.grey[600])
+                  ),
+                  const SizedBox(height: 20),
+                  
+                  // Bintang Rating
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(5, (index) {
+                      return IconButton(
+                        icon: Icon(
+                          index < selectedRating ? Icons.star : Icons.star_border,
+                          color: Colors.amber,
+                          size: 36,
+                        ),
+                        onPressed: () {
+                          setModalState(() {
+                            selectedRating = index + 1;
+                          });
+                        },
+                      );
+                    }),
+                  ),
+                  
+                  const SizedBox(height: 10),
+
+                  // Input Text
+                  TextField(
+                    controller: feedbackController,
+                    maxLines: 3,
+                    decoration: InputDecoration(
+                      hintText: "Tulis ulasan Anda (opsional)...",
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      filled: true,
+                      fillColor: Colors.grey[100],
+                    ),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  // Tombol Kirim
+                  SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.black,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      onPressed: () async {
+                        Navigator.pop(context); // Tutup modal
+
+                        // Panggil API Rating
+                        bool success = await ApiService().sendRating(
+                          name: user.displayName ?? "User Mobile",
+                          email: user.email ?? "-",
+                          photoUrl: user.photoURL,
+                          rating: selectedRating,
+                          message: feedbackController.text,
+                        );
+
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(success 
+                                ? "Terima kasih! Rating berhasil dikirim." 
+                                : "Gagal mengirim rating."),
+                              backgroundColor: success ? Colors.green : Colors.red,
+                            ),
+                          );
+                        }
+                      },
+                      child: const Text("Kirim Ulasan", style: TextStyle(color: Colors.white, fontSize: 16)),
+                    ),
+                  ),
+                  const SizedBox(height: 30),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
-    // Cek apakah halaman ini dibuka lewat Tab atau Push
     final bool isPushed = Navigator.canPop(context);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FD), // Background konsisten
+      backgroundColor: const Color(0xFFF8F9FD),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -40,55 +153,34 @@ class ProfileScreen extends StatelessWidget {
           children: [
             const SizedBox(height: 20),
 
-            // --- 1. PROFILE HEADER ---
-            Stack(
-              alignment: Alignment.bottomRight,
-              children: [
-                // Avatar Utama
-                Container(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 4),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.1),
-                        blurRadius: 20,
-                        offset: const Offset(0, 10),
-                      ),
-                    ],
+            // --- 1. PROFILE HEADER (DIPERBARUI) ---
+            // Stack dihapus karena tombol pensil dihilangkan
+            Container(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 4),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.1),
+                    blurRadius: 20,
+                    offset: const Offset(0, 10),
                   ),
-                  child: CircleAvatar(
-                    radius: 60,
-                    backgroundColor: Colors.grey.shade200,
-                    backgroundImage: user?.photoURL != null
-                        ? NetworkImage(user!.photoURL!)
-                        : null,
-                    child: user?.photoURL == null
-                        ? Icon(
-                            Icons.person_rounded,
-                            size: 60,
-                            color: Colors.grey.shade400,
-                          )
-                        : null,
-                  ),
-                ),
-                // Tombol Edit Mini
-                GestureDetector(
-                  onTap: () => Navigator.pushNamed(context, '/edit_profile'),
-                  child: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: const BoxDecoration(
-                      color: Colors.black, // Warna aksen
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.edit,
-                      color: Colors.white,
-                      size: 18,
-                    ),
-                  ),
-                ),
-              ],
+                ],
+              ),
+              child: CircleAvatar(
+                radius: 60,
+                backgroundColor: Colors.grey.shade200,
+                backgroundImage: user?.photoURL != null
+                    ? NetworkImage(user!.photoURL!)
+                    : null,
+                child: user?.photoURL == null
+                    ? Icon(
+                        Icons.person_rounded,
+                        size: 60,
+                        color: Colors.grey.shade400,
+                      )
+                    : null,
+              ),
             ),
 
             const SizedBox(height: 20),
@@ -110,8 +202,7 @@ class ProfileScreen extends StatelessWidget {
 
             const SizedBox(height: 30),
 
-            // --- 2. STATISTIK (Dinamis) ---
-            // Menggunakan StreamBuilder agar angka berubah sesuai database
+            // --- 2. STATISTIK ---
             Container(
               padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 30),
               decoration: BoxDecoration(
@@ -129,11 +220,10 @@ class ProfileScreen extends StatelessWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
-                    // A. Statistik Desain (Riwayat Scan)
+                    // A. Statistik Desain
                     StreamBuilder<List<dynamic>>(
                       stream: DatabaseService(uid: user?.uid ?? '').scanHistory,
                       builder: (context, snapshot) {
-                        // Jika loading atau tidak ada data, tampilkan '0' atau '-'
                         final count = snapshot.hasData ? snapshot.data!.length : 0;
                         return _buildStatItem(count.toString(), "Desain");
                       },
@@ -168,7 +258,7 @@ class ProfileScreen extends StatelessWidget {
               ),
             ),
 
-            // Group Menu 1
+            // Group Menu 1 (Edit, Favorit, Review)
             Container(
               decoration: BoxDecoration(
                 color: Colors.white,
@@ -196,13 +286,22 @@ class ProfileScreen extends StatelessWidget {
                     title: "Warna Favorit",
                     onTap: () => Navigator.pushNamed(context, '/favorite'),
                   ),
+                  _buildDivider(),
+                  _buildProfileMenuItem(
+                    context,
+                    icon: Icons.star_border_rounded,
+                    title: "Beri Ulasan",
+                    onTap: () {
+                       if (user != null) _showRatingForm(context, user);
+                    },
+                  ),
                 ],
               ),
             ),
 
             const SizedBox(height: 24),
 
-            // Group Menu 2 (General)
+            // Group Menu 2 (Keluar)
             Container(
               decoration: BoxDecoration(
                 color: Colors.white,
@@ -231,34 +330,26 @@ class ProfileScreen extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 100), // Space bawah
+            const SizedBox(height: 100),
           ],
         ),
       ),
     );
   }
 
-  // --- WIDGET HELPERS (TIDAK BERUBAH) ---
+  // --- WIDGET HELPERS ---
 
   Widget _buildStatItem(String value, String label) {
     return Column(
       children: [
         Text(
           value,
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: Colors.black87,
-          ),
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87),
         ),
         const SizedBox(height: 4),
         Text(
           label,
-          style: TextStyle(
-            fontSize: 12,
-            color: Colors.grey.shade500,
-            fontWeight: FontWeight.w500,
-          ),
+          style: TextStyle(fontSize: 12, color: Colors.grey.shade500, fontWeight: FontWeight.w500),
         ),
       ],
     );
@@ -286,18 +377,10 @@ class ProfileScreen extends StatelessWidget {
       ),
       title: Text(
         title,
-        style: TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w600,
-          color: textColor,
-        ),
+        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: textColor),
       ),
       trailing: showArrow
-          ? Icon(
-              Icons.arrow_forward_ios_rounded,
-              size: 16,
-              color: Colors.grey.shade300,
-            )
+          ? Icon(Icons.arrow_forward_ios_rounded, size: 16, color: Colors.grey.shade300)
           : null,
     );
   }
@@ -314,9 +397,7 @@ class ProfileScreen extends StatelessWidget {
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           title: const Text("Keluar Aplikasi?"),
           content: const Text("Anda harus login kembali untuk mengakses data."),
           actions: [
@@ -327,25 +408,17 @@ class ProfileScreen extends StatelessWidget {
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.redAccent,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                ),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                 elevation: 0,
               ),
               onPressed: () async {
-                Navigator.of(context).pop(); // Tutup dialog
+                Navigator.of(context).pop();
                 await AuthService().signOut();
                 if (context.mounted) {
-                  // Kembali ke halaman login (root)
-                  Navigator.of(
-                    context,
-                  ).pushNamedAndRemoveUntil('/login', (route) => false);
+                  Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
                 }
               },
-              child: const Text(
-                "Keluar",
-                style: TextStyle(color: Colors.white),
-              ),
+              child: const Text("Keluar", style: TextStyle(color: Colors.white)),
             ),
           ],
         );

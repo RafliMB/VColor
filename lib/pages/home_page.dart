@@ -2,9 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:vcolor_app/services/database_service.dart';
 import 'history_detail_page.dart';
-import 'chat_page.dart';
 
-// UBAH JADI STATEFULWIDGET
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -13,47 +11,62 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  
-  // --- FUNGSI REFRESH ---
-  Future<void> _handleRefresh() async {
-    // 1. Reload data User dari server Firebase Auth
-    // Ini penting agar foto profil/nama yang baru diubah di Edit Profile terbaca di sini
-    await FirebaseAuth.instance.currentUser?.reload();
+  late Stream<List<String>> _categoriesStream;
+  late Stream<List<Map<String, dynamic>>> _historyStream;
+  String? _uid;
+
+  @override
+  void initState() {
+    super.initState();
+    _initializeStreams();
+  }
+
+void _initializeStreams() {
+    final user = FirebaseAuth.instance.currentUser;
+    _uid = user?.uid;
     
-    // 2. SetState kosong berguna untuk memicu build ulang halaman
-    // sehingga tampilan mengambil data user terbaru
-    if (mounted) {
-      setState(() {});
+    if (user != null) {
+      _categoriesStream = DatabaseService(uid: user.uid).categories;
+      _historyStream = DatabaseService(uid: user.uid).scanHistory;
+    } else {
+      _categoriesStream = Stream.value(["Semua"]);
+      _historyStream = Stream.value([]);
     }
-    
-    // Opsional: Beri jeda sedikit agar animasi loading terasa natural
+  }
+
+  Future<void> _handleRefresh() async {
+    await FirebaseAuth.instance.currentUser?.reload();
+    if (mounted) {
+      setState(() {
+        _initializeStreams();
+      });
+    }
     await Future.delayed(const Duration(milliseconds: 500));
   }
 
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
+    if (user?.uid != _uid) {
+      _initializeStreams();
+    }
 
     return Scaffold(
       body: SafeArea(
-        // --- WIDGET REFRESH INDICATOR ---
         child: RefreshIndicator(
-          onRefresh: _handleRefresh, // Panggil fungsi saat ditarik
-          color: Colors.black, // Warna loading spinner
+          onRefresh: _handleRefresh,
+          color: Colors.black,
           backgroundColor: Colors.white,
           
           child: SingleChildScrollView(
-            // Physics ini PENTING agar bisa ditarik meski konten sedikit
             physics: const AlwaysScrollableScrollPhysics(), 
             padding: const EdgeInsets.fromLTRB(24, 20, 24, 100),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // --- 1. HEADER (Greeting & Action Buttons) ---
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    // Sapaan
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -77,41 +90,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
 
-                    // Action Buttons
                     Row(
                       children: [
-                        // TOMBOL CHAT
-                        GestureDetector(
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (context) => const ChatScreen()),
-                            );
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: Colors.grey.shade100),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withOpacity(0.05),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
-                            ),
-                            child: Icon(
-                              Icons.smart_toy_rounded,
-                              color: Theme.of(context).primaryColor,
-                              size: 24,
-                            ),
-                          ),
-                        ),
-                        
-                        const SizedBox(width: 12),
-
                         // TOMBOL PROFIL
                         GestureDetector(
                           onTap: () => Navigator.pushNamed(context, '/profile'),
@@ -147,9 +127,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 
                 const SizedBox(height: 32),
 
-                // --- 2. KATEGORI CHIPS (Dinamis Firestore) ---
+                // --- KATEGORI CHIPS ---
                 StreamBuilder<List<String>>(
-                  stream: DatabaseService(uid: user?.uid ?? '').categories,
+                  stream: _categoriesStream,
                   builder: (context, snapshot) {
                     List<String> categories = [];
                     categories.add("Semua");
@@ -205,7 +185,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
                 const SizedBox(height: 36),
 
-                // --- 3. INSPIRASI (Pilihan Editor) ---
+                // --- PILIHAN EDITOR ---
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -253,7 +233,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             borderRadius: BorderRadius.circular(28),
                             boxShadow: [
                               BoxShadow(
-                                color: colorHex.withValues(alpha: 0.4),
+                                color: colorHex.withOpacity(0.4),
                                 blurRadius: 16,
                                 offset: const Offset(0, 8),
                               ),
@@ -267,7 +247,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 child: Container(
                                   padding: const EdgeInsets.all(8),
                                   decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.2),
+                                    color: Colors.white.withOpacity(0.2),
                                     shape: BoxShape.circle,
                                   ),
                                   child: const Icon(Icons.arrow_outward_rounded, color: Colors.white, size: 16),
@@ -300,7 +280,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
                 const SizedBox(height: 40),
 
-                // --- 4. RIWAYAT DESAIN ---
+                // --- RIWAYAT DESAIN ---
                 const Text(
                   "Riwayat Desain",
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
@@ -310,7 +290,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 user == null
                     ? const Center(child: Padding(padding: EdgeInsets.all(20), child: Text("Silakan login")))
                     : StreamBuilder<List<Map<String, dynamic>>>(
-                        stream: DatabaseService(uid: user.uid).scanHistory,
+                        stream: _historyStream,
                         builder: (context, snapshot) {
                           if (snapshot.connectionState == ConnectionState.waiting) {
                             return const Center(child: CircularProgressIndicator());
@@ -350,7 +330,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // --- WIDGET HELPER TETAP SAMA ---
+  // --- WIDGET HELPER ---
   Widget _buildEmptyState() {
     return Container(
       padding: const EdgeInsets.all(32),
@@ -384,7 +364,12 @@ class _HomeScreenState extends State<HomeScreen> {
       child: GestureDetector(
         onTap: () => Navigator.push(
           context,
-          MaterialPageRoute(builder: (context) => HistoryDetailPage(historyData: item)),
+          MaterialPageRoute(
+            builder: (context) => HistoryDetailPage(
+              historyData: item,
+              documentId: item['id'], 
+            ),
+          ),
         ),
         child: Container(
           height: 100,

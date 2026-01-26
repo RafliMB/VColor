@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'home_page.dart';
+import 'chat_page.dart'; // TAMBAHKAN IMPORT INI
 
 class MainNavScreen extends StatefulWidget {
   const MainNavScreen({super.key});
@@ -19,7 +20,6 @@ class _MainNavScreenState extends State<MainNavScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Ambil padding bawah aman dari perangkat (untuk iPhone X+ atau Android gesture)
     final double bottomPadding = MediaQuery.of(context).padding.bottom;
 
     return Scaffold(
@@ -41,12 +41,7 @@ class _MainNavScreenState extends State<MainNavScreen> {
             left: 0,
             right: 0,
             child: Container(
-              // HAPUS height: 80, biarkan menyesuaikan isi + padding
-              
-              // Tambahkan padding bawah dinamis (12 + bottomPadding)
-              // Agar icon tidak tertutup garis home/tombol back
               padding: EdgeInsets.fromLTRB(24, 12, 24, 12 + bottomPadding),
-              
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
@@ -83,6 +78,27 @@ class _MainNavScreenState extends State<MainNavScreen> {
               ),
             ),
           ),
+
+          // 3. TOMBOL CHAT (BARU) - POJOK KANAN ATAS NAVBAR
+          // Hanya tampil di halaman Home
+          if (_selectedIndex == 0)
+            Positioned(
+              bottom: 110, // Posisi di atas Navbar
+              right: 24,
+              child: FloatingActionButton(
+                heroTag: "btn_chat", // Tag unik agar tidak konflik
+                backgroundColor: Colors.white,
+                elevation: 4,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => const ChatScreen()),
+                  );
+                },
+                child: const Icon(Icons.chat_bubble_outline_rounded, color: Colors.black),
+              ),
+            ),
         ],
       ),
     );
@@ -103,7 +119,7 @@ class _MainNavScreenState extends State<MainNavScreen> {
         children: [
           AnimatedContainer(
             duration: const Duration(milliseconds: 250),
-            padding: const EdgeInsets.all(10), // Sedikit diperbesar
+            padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: isSelected 
                   ? Theme.of(context).primaryColor.withOpacity(0.1) 
@@ -118,9 +134,6 @@ class _MainNavScreenState extends State<MainNavScreen> {
                   : Colors.grey.shade400,
             ),
           ),
-          // Label saya hilangkan agar lebih bersih dan tidak sempit
-          // Jika ingin pakai label, uncomment kode di bawah:
-          
           const SizedBox(height: 4),
           Text(
             label,
@@ -130,7 +143,6 @@ class _MainNavScreenState extends State<MainNavScreen> {
               color: isSelected ? Colors.black87 : Colors.grey.shade400,
             ),
           )
-          
         ],
       ),
     );
@@ -143,7 +155,7 @@ class _MainNavScreenState extends State<MainNavScreen> {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 4), // Sedikit naik
+        margin: const EdgeInsets.only(bottom: 4),
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
           color: Colors.black87,

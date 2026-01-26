@@ -104,7 +104,7 @@ class DatabaseService {
 
   // 1. Tambah Warna ke Favorit
   Future<void> addFavorite(String colorName, int colorValue) async {
-    // Kita gunakan colorName sebagai ID dokumen agar tidak ada duplikat
+    // colorName sebagai ID dokumen agar tidak ada duplikat
     return await favoritesCollection.doc(colorName).set({
       'name': colorName,
       'color_value': colorValue, // Simpan integer warna (misal: 0xFFFFFF00)
@@ -185,5 +185,24 @@ CollectionReference get historyCollection {
         };
       }).toList();
     });
+  }
+
+  Future<void> updateHistory({
+    required String docId,
+    required String imageUrl,
+    required String colorName,
+    required int colorValue,
+  }) async {
+    try {
+      await historyCollection.doc(docId).update({
+        'image_url': imageUrl,
+        'color_name': colorName,
+        'color_value': colorValue,
+        'updated_at': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      print("Error updating history: $e");
+      rethrow;
+    }
   }
 }

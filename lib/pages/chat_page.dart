@@ -86,7 +86,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 color: Theme.of(context).primaryColor.withOpacity(0.1),
                 shape: BoxShape.circle,
               ),
-              child: Icon(Icons.smart_toy_rounded, color: Theme.of(context).primaryColor, size: 20),
+              child: Icon(Icons.forum_outlined, color: Theme.of(context).primaryColor, size: 20),
             ),
             const SizedBox(width: 10),
             const Text(

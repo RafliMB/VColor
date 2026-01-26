@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 class ChatService {
-  final String baseUrl = "http://10.233.82.178:5000/api/chat"; 
+  final String baseUrl = "https://parablastic-etiologically-shin.ngrok-free.dev/api/mobile/chat"; 
 
   Future<String> sendMessage(String message) async {
     try {
