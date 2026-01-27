@@ -14,6 +14,7 @@ import 'pages/visualization_page.dart';
 import 'pages/profile_page.dart';
 import 'pages/edit_profile_page.dart';
 import 'pages/favorite_colors_page.dart';
+import 'pages/color_detector_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -59,6 +60,7 @@ class MyApp extends StatelessWidget {
           '/edit_profile': (context) => const EditProfileScreen(),
           '/favorite': (context) => const FavoriteColorsScreen(),
           '/detail': (context) => const ColorDetailScreen(),
+          '/detector': (context) => const ColorDetectorPage(),
         },
       ),
     );

@@ -5,7 +5,8 @@ import 'package:flutter_image_compress/flutter_image_compress.dart';
 
 class ApiService {
   // final String baseUrl = "http://localhost:5000/api/mobile";
-  final String baseUrl = "https://parablastic-etiologically-shin.ngrok-free.dev/api/mobile";
+  // final String baseUrl = "https://parablastic-etiologically-shin.ngrok-free.dev/api/mobile";
+  final String baseUrl = "https://rafli101-vcolor.hf.space/api/mobile";
 
   Future<bool> sendRating({
     required String name,
@@ -28,14 +29,11 @@ class ApiService {
       );
 
       if (response.statusCode == 200) {
-        print("Rating sukses dikirim!");
         return true;
       } else {
-        print("Gagal rating: ${response.body}");
         return false;
       }
     } catch (e) {
-      print("Error koneksi rating: $e");
       return false;
     }
   }
@@ -136,7 +134,6 @@ class ApiService {
         return {"putih": 0, "merah": 0, "kuning": 0, "hitam": 0};
       }
     } catch (e) {
-      print("Error fetching composition: $e");
       return {"putih": 0, "merah": 0, "kuning": 0, "hitam": 0};
     }
   }

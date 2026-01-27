@@ -3,6 +3,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:vcolor_app/services/api_service.dart';
+import 'package:vcolor_app/pages/color_detector_page.dart';
 import 'result_display_page.dart';
 
 class VisualizationScreen extends StatefulWidget {
@@ -365,7 +366,36 @@ class _VisualizationScreenState extends State<VisualizationScreen>
                     ),
                   ),
 
-                  const SizedBox(width: 50, height: 50),
+                  // TOMBOL DETEKSI WARNA (BARU)
+                  GestureDetector(
+                    onTap: () {
+                      // Pastikan Anda sudah import halaman ini di paling atas
+                      Navigator.pushNamed(context, '/detector');
+                    },
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 50, height: 50,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withAlpha(30),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white38),
+                          ),
+                          child: const Icon(
+                            Icons.colorize, // Ikon pipet
+                            color: Colors.yellow, 
+                            size: 24,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          "Deteksi", 
+                          style: TextStyle(color: Colors.white70, fontSize: 10)
+                        )
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
