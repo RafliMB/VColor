@@ -3,7 +3,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'dart:ui';
 import '../services/api_service.dart';
 import '../services/database_service.dart';
-import '../widgets/color_composition_widget.dart'; 
+import '../widgets/color_composition_widget.dart';
+import '../services/storage_service.dart';
 
 class HistoryDetailPage extends StatefulWidget {
   final Map<String, dynamic> historyData;
@@ -182,24 +183,45 @@ class _HistoryDetailPageState extends State<HistoryDetailPage> {
     setState(() => isProcessing = true);
 
     try {
+      String finalImageUrl = currentImageUrl;
+
+      // 1. CEK: Apakah gambar masih menggunakan link sementara (bukan Cloudinary)?
+      // Link Cloudinary biasanya mengandung "cloudinary.com"
+      if (!currentImageUrl.contains("cloudinary.com")) {
+        
+        // 2. Jika iya, upload dulu ke Cloudinary
+        String? permanentUrl = await StorageService().uploadImageFromUrl(
+          currentImageUrl, 
+          "history_visualizations" // Nama folder di Cloudinary
+        );
+
+        if (permanentUrl != null) {
+          finalImageUrl = permanentUrl; // Pakai link baru yang permanen
+        }
+      }
+
+      // 3. Simpan link PERMANEN ke Firestore
       await DatabaseService(uid: user.uid).updateHistory(
         docId: widget.documentId, 
-        imageUrl: currentImageUrl,
-        colorName: _titleController.text, // 3. Simpan nama dari input user
+        imageUrl: finalImageUrl, // Gunakan URL final
+        colorName: _titleController.text,
         colorValue: currentColor.value,
       );
 
       if (!mounted) return;
 
+      // Update state agar tampilan menggunakan link baru
+      setState(() {
+        currentImageUrl = finalImageUrl;
+        hasChanges = false;
+      });
+
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text("Riwayat berhasil diperbarui!"),
+          content: Text("Riwayat berhasil diperbarui & disimpan permanen!"),
           backgroundColor: Colors.green,
-          duration: Duration(seconds: 2),
         ),
       );
-      
-      setState(() => hasChanges = false); 
 
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Gagal menyimpan: $e")));
@@ -207,7 +229,6 @@ class _HistoryDetailPageState extends State<HistoryDetailPage> {
       if (mounted) setState(() => isProcessing = false);
     }
   }
-
   @override
   Widget build(BuildContext context) {
     final bool isDarkColor = currentColor.computeLuminance() < 0.5;

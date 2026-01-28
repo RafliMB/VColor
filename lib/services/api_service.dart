@@ -4,9 +4,8 @@ import 'package:http/http.dart' as http;
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 
 class ApiService {
-  // final String baseUrl = "http://localhost:5000/api/mobile";
-  // final String baseUrl = "https://parablastic-etiologically-shin.ngrok-free.dev/api/mobile";
   final String baseUrl = "https://rafli101-vcolor.hf.space/api/mobile";
+  // final String baseUrl = "https://parablastic-etiologically-shin.ngrok-free.dev/api/mobile";
 
   Future<bool> sendRating({
     required String name,

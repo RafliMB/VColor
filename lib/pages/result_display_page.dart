@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import '../services/api_service.dart';
 import '../services/database_service.dart';
+import '../services/storage_service.dart';
 
 class ResultDisplayPage extends StatefulWidget {
   final String imageUrl;
@@ -200,20 +201,36 @@ class _ResultDisplayPageState extends State<ResultDisplayPage> {
     setState(() => isProcessing = true);
 
     try {
+      String finalImageUrl = currentImageUrl;
+
+      // Cek apakah URL masih dari server sementara (bukan Cloudinary)
+      if (!currentImageUrl.contains("cloudinary.com")) {
+        String? permanentUrl = await StorageService().uploadImageFromUrl(
+          currentImageUrl, 
+          "history_visualizations"
+        );
+
+        if (permanentUrl != null) {
+          finalImageUrl = permanentUrl;
+        } else {
+          throw Exception("Gagal upload ke Cloudinary");
+        }
+      }
+
       await DatabaseService(uid: user.uid).saveScanHistory(
-        imageUrl: currentImageUrl,
+        imageUrl: finalImageUrl,
         originalUrl: widget.originalUrl,
         maskId: widget.maskId,
         sourceId: widget.sourceId,
         colorName: finalName,
-        colorValue: selectedColor.toARGB32(),
+        colorValue: selectedColor.value,
       );
 
       if (!mounted) return;
 
       _scaffoldMessenger.showSnackBar(
         SnackBar(
-          content: const Text("Desain berhasil disimpan!"),
+          content: const Text("Desain berhasil disimpan permanen!"),
           backgroundColor: Colors.green,
           action: SnackBarAction(
             label: "LIHAT",

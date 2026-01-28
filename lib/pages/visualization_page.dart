@@ -3,7 +3,6 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:vcolor_app/services/api_service.dart';
-import 'package:vcolor_app/pages/color_detector_page.dart';
 import 'result_display_page.dart';
 
 class VisualizationScreen extends StatefulWidget {

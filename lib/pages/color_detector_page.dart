@@ -1,8 +1,10 @@
 import 'dart:io';
+import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:palette_generator/palette_generator.dart';
-import 'package:vcolor_app/services/api_service.dart';
+import 'package:vcolor_app/widgets/color_composition_widget.dart'; // Pastikan import ini ada
 
 class ColorDetectorPage extends StatefulWidget {
   const ColorDetectorPage({super.key});
@@ -14,187 +16,243 @@ class ColorDetectorPage extends StatefulWidget {
 class _ColorDetectorPageState extends State<ColorDetectorPage> {
   File? _image;
   Color? _detectedColor;
-  Map<String, dynamic>? _composition;
   bool _isLoading = false;
-  final ApiService _apiService = ApiService();
+  final ImagePicker _picker = ImagePicker();
 
-  // 1. Ambil Gambar dari Kamera
-  Future<void> _pickImage() async {
-    final picker = ImagePicker();
-    final pickedFile = await picker.pickImage(source: ImageSource.camera);
+  // 1. Ambil Gambar (Kamera / Galeri)
+  Future<void> _pickImage(ImageSource source) async {
+    try {
+      final pickedFile = await _picker.pickImage(
+        source: source,
+        imageQuality: 80, // Kompres sedikit biar cepat
+      );
 
-    if (pickedFile != null) {
-      setState(() {
-        _image = File(pickedFile.path);
-        _composition = null; // Reset hasil lama
-      });
-      _extractColor();
+      if (pickedFile != null) {
+        setState(() {
+          _image = File(pickedFile.path);
+          _detectedColor = null; // Reset warna lama
+        });
+        _extractColor();
+      }
+    } catch (e) {
+      debugPrint("Error pick image: $e");
     }
   }
 
-  // 2. Ekstrak Warna Dominan dari Foto
+  // 2. Ekstrak Warna Dominan
   Future<void> _extractColor() async {
     if (_image == null) return;
 
     setState(() => _isLoading = true);
     
-    // Gunakan PaletteGenerator untuk cari warna dominan
+    // Analisis warna dominan dari gambar
     final PaletteGenerator generator = await PaletteGenerator.fromImageProvider(
       FileImage(_image!),
-      size: const Size(200, 200), // Resize biar cepat
+      size: const Size(200, 200), // Resize untuk performa
     );
 
-    // Ambil warna yang paling mencolok (Dominant / Vibrant)
+    // Prioritas pengambilan warna
     Color color = generator.dominantColor?.color ?? 
                   generator.vibrantColor?.color ?? 
+                  generator.mutedColor?.color ??
                   Colors.white;
 
     setState(() {
       _detectedColor = color;
+      _isLoading = false;
     });
-
-    // 3. Kirim ke Backend untuk hitung resep cat
-    await _getComposition(color);
   }
 
-  Future<void> _getComposition(Color color) async {
-    try {
-      final result = await _apiService.getColorComposition(
-        color.red,
-        color.green,
-        color.blue,
-      );
-
-      setState(() {
-        _composition = result;
-        _isLoading = false;
-      });
-    } catch (e) {
-      setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Gagal menghitung komposisi: $e")),
-      );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text("Deteksi Campuran Warna")),
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            // Area Gambar
-            Container(
-              height: 300,
-              width: double.infinity,
-              color: Colors.grey[200],
-              child: _image != null
-                  ? Image.file(_image!, fit: BoxFit.cover)
-                  : const Center(child: Icon(Icons.camera_alt, size: 50, color: Colors.grey)),
-            ),
-
-            const SizedBox(height: 20),
-
-            // Tombol Ambil Foto
-            ElevatedButton.icon(
-              onPressed: _pickImage,
-              icon: const Icon(Icons.camera),
-              label: const Text("Ambil Foto Warna"),
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 15),
-              ),
-            ),
-
-            const SizedBox(height: 30),
-
-            // Hasil Deteksi
-            if (_isLoading)
-              const CircularProgressIndicator()
-            else if (_detectedColor != null && _composition != null)
-              Padding(
-                padding: const EdgeInsets.all(20.0),
-                child: Column(
-                  children: [
-                    // Kotak Warna yang Terdeteksi
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(15),
-                        boxShadow: [BoxShadow(blurRadius: 10, color: Colors.black12)],
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 60,
-                            height: 60,
-                            decoration: BoxDecoration(
-                              color: _detectedColor,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: Colors.grey),
-                            ),
-                          ),
-                          const SizedBox(width: 20),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                "Warna Terdeteksi",
-                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                              ),
-                              Text("RGB: ${_detectedColor!.red}, ${_detectedColor!.green}, ${_detectedColor!.blue}"),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    
-                    // Bar Komposisi Cat
-                    const Text(
-                      "Estimasi Campuran Cat:",
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-                    ),
-                    const SizedBox(height: 10),
-                    _buildCompositionBar("Putih (Base)", _composition!['putih'], Colors.grey[200]!, Colors.black),
-                    _buildCompositionBar("Merah", _composition!['merah'], Colors.red, Colors.white),
-                    _buildCompositionBar("Kuning", _composition!['kuning'], Colors.yellow, Colors.black),
-                    _buildCompositionBar("Biru", _composition!['biru'], Colors.blue, Colors.white),
-                    _buildCompositionBar("Hitam", _composition!['hitam'], Colors.black, Colors.white),
-                  ],
-                ),
-              ),
-          ],
-        ),
+  // Helper Copy Hex
+  void _copyToClipboard(String text) {
+    Clipboard.setData(ClipboardData(text: text));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text("Kode warna disalin!"),
+        duration: Duration(seconds: 1),
+        behavior: SnackBarBehavior.floating,
       ),
     );
   }
 
-  Widget _buildCompositionBar(String label, dynamic percentage, Color barColor, Color textColor) {
-    // Validasi tipe data (kadang bisa int atau double)
-    double value = (percentage is int) ? percentage.toDouble() : (percentage as double);
-    
-    if (value <= 0) return const SizedBox.shrink(); // Sembunyikan jika 0%
+  @override
+  Widget build(BuildContext context) {
+    // Tentukan tinggi header (45% layar)
+    final double headerHeight = MediaQuery.of(context).size.height * 0.45;
+    final String hexCode = _detectedColor != null
+        ? '#${_detectedColor!.value.toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}'
+        : '-';
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8F9FD), // Warna background tema aplikasi
+      body: Stack(
         children: [
-          Text("$label: $value%"),
-          const SizedBox(height: 5),
-          Stack(
-            children: [
-              Container(height: 15, width: double.infinity, color: Colors.grey[300]), // Background
-              Container(
-                height: 15,
-                width: MediaQuery.of(context).size.width * (value / 100),
-                color: barColor,
+          // ---------------------------------------------
+          // 1. AREA GAMBAR (HEADER)
+          // ---------------------------------------------
+          Positioned(
+            top: 0, left: 0, right: 0,
+            height: _image == null ? MediaQuery.of(context).size.height : headerHeight,
+            child: _image != null
+                ? Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.file(_image!, fit: BoxFit.cover),
+                      // Overlay gelap di bawah agar status bar terbaca
+                      Container(color: Colors.black12), 
+                    ],
+                  )
+                : Container(
+                    color: Colors.grey[200],
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.add_a_photo_outlined, size: 80, color: Colors.grey[400]),
+                        const SizedBox(height: 16),
+                        Text(
+                          "Belum ada foto",
+                          style: TextStyle(color: Colors.grey[500], fontSize: 16),
+                        ),
+                      ],
+                    ),
+                  ),
+          ),
+
+          // Tombol Back (Floating)
+          Positioned(
+            top: MediaQuery.of(context).padding.top + 10,
+            left: 16,
+            child: CircleAvatar(
+              backgroundColor: Colors.white.withOpacity(0.9),
+              child: IconButton(
+                icon: const Icon(Icons.arrow_back, color: Colors.black87),
+                onPressed: () => Navigator.pop(context),
               ),
-            ],
-          )
+            ),
+          ),
+
+          // ---------------------------------------------
+          // 2. HASIL ANALISIS (BOTTOM SHEET STYLE)
+          // ---------------------------------------------
+          if (_image != null)
+            Positioned.fill(
+              top: headerHeight - 30, // Overlap sedikit ke atas
+              child: Container(
+                decoration: const BoxDecoration(
+                  color: Color(0xFFF8F9FD),
+                  borderRadius: BorderRadius.only(
+                    topLeft: Radius.circular(30),
+                    topRight: Radius.circular(30),
+                  ),
+                  boxShadow: [
+                    BoxShadow(color: Colors.black12, blurRadius: 20, offset: Offset(0, -5))
+                  ],
+                ),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 30),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Handle Bar (Garis kecil di tengah)
+                      Center(
+                        child: Container(
+                          width: 40, height: 4,
+                          decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(2)),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+
+                      // Judul
+                      const Text(
+                        "Hasil Deteksi",
+                        style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black87),
+                      ),
+                      const SizedBox(height: 20),
+
+                      // KARTU WARNA UTAMA
+                      if (_isLoading)
+                        const Center(child: CircularProgressIndicator())
+                      else if (_detectedColor != null)
+                        Container(
+                          padding: const EdgeInsets.all(20),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(20),
+                            boxShadow: [
+                              BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 15, offset: const Offset(0, 5))
+                            ],
+                          ),
+                          child: Row(
+                            children: [
+                              // Lingkaran Warna
+                              Container(
+                                width: 70, height: 70,
+                                decoration: BoxDecoration(
+                                  color: _detectedColor,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: Colors.grey.shade100, width: 4),
+                                  boxShadow: [
+                                    BoxShadow(color: _detectedColor!.withOpacity(0.4), blurRadius: 10, offset: const Offset(0, 4))
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 20),
+                              
+                              // Info Hex
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text("Warna Dominan", style: TextStyle(color: Colors.grey, fontSize: 12)),
+                                    const SizedBox(height: 4),
+                                    Row(
+                                      children: [
+                                        Text(
+                                          hexCode,
+                                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, letterSpacing: 1),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        GestureDetector(
+                                          onTap: () => _copyToClipboard(hexCode),
+                                          child: const Icon(Icons.copy, size: 18, color: Colors.blueAccent),
+                                        )
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              )
+                            ],
+                          ),
+                        ),
+                      
+                      const SizedBox(height: 30),
+
+                      // KOMPOSISI CAT (WIDGET REUSABLE)
+                      if (_detectedColor != null)
+                        ColorCompositionWidget(targetColor: _detectedColor!),
+                      
+                      const SizedBox(height: 100), // Spacer bawah agar tidak tertutup FAB
+                    ],
+                  ),
+                ),
+              ),
+            ),
         ],
+      ),
+
+      // ---------------------------------------------
+      // 3. FLOATING ACTION BUTTON (TENGAH BAWAH)
+      // ---------------------------------------------
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _pickImage(ImageSource.camera),
+        backgroundColor: Colors.black, // Aksen hitam elegan
+        elevation: 4,
+        icon: const Icon(Icons.camera_alt_rounded, color: Colors.white),
+        label: Text(
+          _image == null ? "Mulai Deteksi" : "Foto Ulang", 
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+        ),
       ),
     );
   }
